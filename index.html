@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WorkPulse 企業門戶 — 平光同工考勤與通告系統</title>
+    <title>平光同工系統</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Noto Sans TC for crisp Traditional Chinese (HK) typography -->
@@ -796,6 +796,47 @@
             <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i data-lucide="download-cloud" class="w-5 h-5 text-indigo-600"></i>
+                    <h3 class="text-base font-bold text-slate-900">匯出中心（CSV / PDF 報表）</h3>
+                </div>
+                <button onclick="closeModal('export-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">選擇匯出範圍</label>
+                    <select id="export-scope-select" onchange="toggleSingleNoticePicker()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <option value="combined">綜合營運報告（全部考勤紀錄 + 通告總表）</option>
+                        <option value="attendance_today">今日同工考勤日報表</option>
+                        <option value="attendance_all">全部同工考勤紀錄</option>
+                        <option value="attendance_filtered">目前篩選的考勤紀錄</option>
+                        <option value="notices">公司通告欄總表（多則合併）</option>
+                        <option value="notices_1by1">所有通告逐則獨立分頁 PDF (1by1)</option>
+                        <option value="notice_single">指定單則通告獨立匯出</option>
+                    </select>
+                </div>
+
+                <div id="single-notice-picker-wrap" class="hidden">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">選擇要匯出的單則通告</label>
+                    <select id="export-single-notice-select" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <button onclick="triggerModalExport('csv')" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 transition">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+                        下載 CSV
+                    </button>
+                    <button onclick="triggerModalExport('pdf')" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                        下載 PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL 5: GOOGLE SHEETS CLOUD SYNC ==================== -->
     <div id="cloud-sync-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden fade-in">
