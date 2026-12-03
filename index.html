@@ -342,7 +342,7 @@
                     </div>
 
                     <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                        <span>顯示已置頂及最新發佈的內部通告</span>
+                        <span>顯示已置頂及最新發佈的內部通告（可直接逐則匯出 PDF）</span>
                         <button onclick="switchTab('notices')" class="font-semibold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1">
                             前往同工通告欄 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                         </button>
@@ -563,7 +563,7 @@
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs">
                 <div>
                     <h1 class="text-xl font-bold text-slate-900">平光同工通告欄</h1>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">發佈家事報告、惡劣天氣指引、事奉調動及重要政策通知</p>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">發佈家事報告、惡劣天氣指引、事奉調動及重要政策通知（支援單則逐一匯出獨立 PDF 或全數匯出）</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2.5">
                     <button onclick="openNewNoticeModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition shadow-sm shadow-indigo-200">
@@ -574,9 +574,13 @@
                         <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
                         匯出通告 CSV
                     </button>
+                    <button onclick="exportData('pdf', 'notices_1by1')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 transition" title="每則通告獨立一頁 A4 匯出">
+                        <i data-lucide="files" class="w-4 h-4"></i>
+                        逐則分頁 PDF (1by1)
+                    </button>
                     <button onclick="exportData('pdf', 'notices')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 transition">
                         <i data-lucide="file-text" class="w-4 h-4"></i>
-                        匯出通告 PDF
+                        匯出通告總表 PDF
                     </button>
                 </div>
             </div>
@@ -794,11 +798,21 @@
             <div class="p-5 space-y-4">
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1.5">1. 選擇匯出資料範圍</label>
-                    <select id="export-scope-select" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <select id="export-scope-select" onchange="toggleSingleNoticePicker()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         <option value="combined">綜合營運報告（同工考勤 + 同工通告）</option>
                         <option value="attendance_all">全部同工考勤紀錄</option>
                         <option value="attendance_today">僅限今日考勤紀錄</option>
-                        <option value="notices">全部同工通告彙編</option>
+                        <option value="notices">全部同工通告彙編（總表）</option>
+                        <option value="notices_1by1">全部同工通告（逐則分頁 1by1）</option>
+                        <option value="notice_single">指定單則通告（獨立公文 PDF）</option>
+                    </select>
+                </div>
+
+                <!-- Single Notice Selector (shown when notice_single is chosen) -->
+                <div id="single-notice-picker-wrap" class="hidden">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">選擇要匯出的通告</label>
+                    <select id="export-single-notice-select" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <!-- Populated dynamically -->
                     </select>
                 </div>
 
@@ -828,7 +842,7 @@
     <footer class="bg-white border-t border-slate-200 mt-10 py-4">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
             <span>WorkPulse 同工行政門戶 — 平光 Ping Kwong 同工團隊（已連接 pkghk.org 名冊）</span>
-            <span>本機瀏覽器自動儲存 • 支援香港繁體中文 CSV 及 PDF 匯出</span>
+            <span>本機瀏覽器自動儲存 • 支援香港繁體中文 CSV 及單則／多頁 PDF 匯出</span>
         </div>
     </footer>
 
@@ -1349,7 +1363,12 @@
                                 ${getCategoryBadgeHTML(n.category)}
                                 <span class="text-[11px] text-slate-400">${escapeHTML(n.date)}</span>
                             </div>
-                            <span class="text-[11px] font-medium text-slate-500 shrink-0">${escapeHTML(n.author)}</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-[11px] font-medium text-slate-500 hidden sm:inline">${escapeHTML(n.author)}</span>
+                                <button onclick="exportSingleNoticePDF('${n.id}')" title="匯出此則通告獨立 PDF" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition">
+                                    <i data-lucide="file-text" class="w-3 h-3"></i> PDF
+                                </button>
+                            </div>
                         </div>
                         <h4 class="text-sm font-bold text-slate-900 mt-1.5">${escapeHTML(n.title)}</h4>
                         <p class="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">${escapeHTML(n.body)}</p>
@@ -1914,6 +1933,9 @@
                                 ${getCategoryBadgeHTML(n.category)}
                             </div>
                             <div class="flex items-center gap-1">
+                                <button onclick="exportSingleNoticePDF('${n.id}')" title="匯出此則通告獨立 PDF" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition">
+                                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i> 匯出 PDF
+                                </button>
                                 <button onclick="togglePinNotice('${n.id}')" title="${n.pinned ? '取消置頂' : '置頂通告'}" class="p-1.5 rounded-lg ${n.pinned ? 'text-indigo-600 bg-indigo-50' : 'text-slate-400 hover:text-indigo-600 hover:bg-slate-100'} transition">
                                     <i data-lucide="pin" class="w-4 h-4"></i>
                                 </button>
@@ -1993,10 +2015,28 @@
             modal.classList.remove('flex');
         }
 
+        function toggleSingleNoticePicker() {
+            const scope = document.getElementById('export-scope-select')?.value;
+            const wrap = document.getElementById('single-notice-picker-wrap');
+            const selectEl = document.getElementById('export-single-notice-select');
+            if (!wrap || !selectEl) return;
+
+            if (scope === 'notice_single') {
+                const sorted = [...state.notices].sort((a, b) => (b.pinned - a.pinned) || b.date.localeCompare(a.date));
+                selectEl.innerHTML = sorted.length > 0
+                    ? sorted.map(n => `<option value="${escapeHTML(n.id)}">[${escapeHTML(n.date)}] ${escapeHTML(n.title)}</option>`).join('')
+                    : `<option value="">（暫無通告）</option>`;
+                wrap.classList.remove('hidden');
+            } else {
+                wrap.classList.add('hidden');
+            }
+        }
+
         function openExportModal(preferredFormat = null) {
             const modal = document.getElementById('export-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+            toggleSingleNoticePicker();
             if (preferredFormat) {
                 document.getElementById('export-scope-select').focus();
             }
@@ -2004,8 +2044,184 @@
 
         function triggerModalExport(format) {
             const scope = document.getElementById('export-scope-select').value;
+            const singleNoticeId = document.getElementById('export-single-notice-select')?.value || '';
             closeModal('export-modal');
+            if (scope === 'notice_single') {
+                if (!singleNoticeId) {
+                    showToast('目前沒有可匯出的通告。', 'warning');
+                    return;
+                }
+                if (format === 'pdf') {
+                    exportSingleNoticePDF(singleNoticeId);
+                } else {
+                    const target = state.notices.filter(n => n.id === singleNoticeId);
+                    generateCSVDownload('notice_single', [], target, getTodayStr());
+                }
+                return;
+            }
             exportData(format, scope);
+        }
+
+        // --- Single Notice 1-by-1 Formal PDF Generator ---
+        function buildSingleNoticeDocumentHTML(notice, indexNum = null, totalNum = null) {
+            const nowStr = new Date().toLocaleString('zh-HK', { hour12: false });
+            const catLabel = CATEGORY_LABELS[notice.category] || notice.category;
+            const pageCounter = (indexNum !== null && totalNum !== null)
+                ? `<span style="font-size: 12px; color: #64748b;">通告編號：${indexNum} / ${totalNum}</span>`
+                : `<span style="font-size: 12px; color: #64748b;">檔號：${escapeHTML(notice.id.toUpperCase())}</span>`;
+
+            return `
+                <div style="font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif; color: #0f172a; padding: 48px 52px; background: #ffffff; min-height: 1180px; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
+                    <div>
+                        <!-- Official Letterhead -->
+                        <div style="border-bottom: 3px solid #4f46e5; padding-bottom: 18px; margin-bottom: 28px; display: flex; justify-content: space-between; align-items: flex-end;">
+                            <div>
+                                <div style="font-size: 22px; font-weight: 700; color: #1e1b4b; letter-spacing: 0.5px;">${escapeHTML(state.companyName)}</div>
+                                <div style="font-size: 13px; color: #4f46e5; font-weight: 600; margin-top: 4px;">內部同工行政通告（正式文件）</div>
+                            </div>
+                            <div style="text-align: right;">
+                                ${pageCounter}
+                                <div style="font-size: 11px; color: #94a3b8; margin-top: 3px;">匯出時間：${escapeHTML(nowStr)}</div>
+                            </div>
+                        </div>
+
+                        <!-- Metadata Box -->
+                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 22px; margin-bottom: 28px; font-size: 13px; line-height: 1.8;">
+                            <div style="display: flex; gap: 24px; flex-wrap: wrap;">
+                                <div><strong style="color: #475569;">通告分類：</strong><span style="color: #4f46e5; font-weight: 700;">${escapeHTML(catLabel)}${notice.pinned ? '（置頂重要通告）' : ''}</span></div>
+                                <div><strong style="color: #475569;">發佈日期：</strong><span style="font-family: monospace;">${escapeHTML(notice.date)}</span></div>
+                            </div>
+                            <div style="margin-top: 4px;"><strong style="color: #475569;">發佈同工／部門：</strong><span>${escapeHTML(notice.author)}</span></div>
+                            <div style="margin-top: 4px;"><strong style="color: #475569;">傳閱對象：</strong><span>全體同工團隊</span></div>
+                        </div>
+
+                        <!-- Notice Title -->
+                        <h1 style="font-size: 22px; font-weight: 700; color: #0f172a; line-height: 1.45; margin: 0 0 22px 0; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0;">
+                            主旨：${escapeHTML(notice.title)}
+                        </h1>
+
+                        <!-- Notice Body -->
+                        <div style="font-size: 15px; color: #1e293b; line-height: 1.95; white-space: pre-line; letter-spacing: 0.2px;">
+                            ${escapeHTML(notice.body)}
+                        </div>
+                    </div>
+
+                    <!-- Official Sign-off Footer -->
+                    <div style="margin-top: 48px; padding-top: 20px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: flex-end; font-size: 12px; color: #64748b;">
+                        <div>
+                            <div style="font-weight: 700; color: #334155; font-size: 13px;">${escapeHTML(notice.author)}</div>
+                            <div style="margin-top: 3px;">${escapeHTML(state.companyName)} 謹啟</div>
+                        </div>
+                        <div style="text-align: right; color: #94a3b8;">
+                            <div>葵涌葵豐街 25-31 號華業工業大廈 ｜ info@pkghk.org</div>
+                            <div style="margin-top: 2px;">WorkPulse 同工行政門戶自動產生</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function exportSingleNoticePDF(noticeId) {
+            const notice = state.notices.find(n => n.id === noticeId);
+            if (!notice) {
+                showToast('找不到該則通告。', 'error');
+                return;
+            }
+            if (!window.jspdf || !window.html2canvas) {
+                showToast('PDF 匯出元件仍在載入中，請稍候再試。', 'error');
+                return;
+            }
+
+            showToast(`正在匯出獨立通告 PDF：「${notice.title}」...`, 'info');
+            const sandbox = document.getElementById('pdf-render-sandbox');
+            sandbox.innerHTML = buildSingleNoticeDocumentHTML(notice);
+
+            try {
+                const canvas = await html2canvas(sandbox, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+                const imgData = canvas.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+                const imgProps = pdf.getImageProperties(imgData);
+                const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+                let heightLeft = imgHeight;
+                let position = 0;
+
+                pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+                heightLeft -= pdfHeight;
+
+                while (heightLeft > 0) {
+                    position = heightLeft - imgHeight;
+                    pdf.addPage();
+                    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+                    heightLeft -= pdfHeight;
+                }
+
+                const safeTitle = notice.title.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 28);
+                const filename = `平光通告_${notice.date}_${safeTitle}.pdf`;
+                pdf.save(filename);
+                showToast(`已成功匯出獨立通告 PDF：${filename}`, 'success');
+            } catch (err) {
+                console.error('Single notice PDF generation failed:', err);
+                showToast('匯出通告 PDF 時發生錯誤，請重試。', 'error');
+            } finally {
+                sandbox.innerHTML = '';
+            }
+        }
+
+        async function exportAllNoticesOneByOnePDF(noticesList, dateStr) {
+            if (!noticesList || noticesList.length === 0) {
+                showToast('目前沒有可匯出的通告。', 'warning');
+                return;
+            }
+            if (!window.jspdf || !window.html2canvas) {
+                showToast('PDF 匯出元件仍在載入中，請稍候再試。', 'error');
+                return;
+            }
+
+            showToast(`正在逐則產生 ${noticesList.length} 頁獨立通告 PDF，請稍候...`, 'info');
+            const sandbox = document.getElementById('pdf-render-sandbox');
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+
+            try {
+                for (let idx = 0; idx < noticesList.length; idx++) {
+                    const notice = noticesList[idx];
+                    sandbox.innerHTML = buildSingleNoticeDocumentHTML(notice, idx + 1, noticesList.length);
+                    const canvas = await html2canvas(sandbox, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+                    const imgData = canvas.toDataURL('image/png');
+                    const imgProps = pdf.getImageProperties(imgData);
+                    const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+                    if (idx > 0) pdf.addPage();
+
+                    let heightLeft = imgHeight;
+                    let position = 0;
+                    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+                    heightLeft -= pdfHeight;
+
+                    while (heightLeft > 0) {
+                        position = heightLeft - imgHeight;
+                        pdf.addPage();
+                        pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+                        heightLeft -= pdfHeight;
+                    }
+                }
+
+                const filename = `${state.companyName.replace(/\s+/g, '_')}_同工通告逐則獨立版_${dateStr}.pdf`;
+                pdf.save(filename);
+                showToast(`已成功匯出逐則獨立分頁 PDF（共 ${noticesList.length} 則）：${filename}`, 'success');
+            } catch (err) {
+                console.error('1by1 Notices PDF generation failed:', err);
+                showToast('逐則匯出 PDF 時發生錯誤，請重試。', 'error');
+            } finally {
+                sandbox.innerHTML = '';
+            }
         }
 
         // --- CSV & PDF Export Engine (Traditional Chinese zh-HK) ---
@@ -2022,14 +2238,18 @@
                 attendanceDataset = [...state.attendance];
             }
 
-            if (scope === 'notices' || scope === 'combined') {
+            if (scope === 'notices' || scope === 'notices_1by1' || scope === 'combined') {
                 noticesDataset = [...state.notices].sort((a, b) => (b.pinned - a.pinned) || b.date.localeCompare(a.date));
             }
 
             if (format === 'csv') {
                 generateCSVDownload(scope, attendanceDataset, noticesDataset, today);
             } else if (format === 'pdf') {
-                generatePDFDownload(scope, attendanceDataset, noticesDataset, today);
+                if (scope === 'notices_1by1') {
+                    exportAllNoticesOneByOnePDF(noticesDataset, today);
+                } else {
+                    generatePDFDownload(scope, attendanceDataset, noticesDataset, today);
+                }
             }
         }
 
@@ -2060,7 +2280,7 @@
                 });
             }
 
-            if (noticesList.length > 0 || scope === 'notices') {
+            if (noticesList.length > 0 || scope.startsWith('notice')) {
                 if (csvLines.length > 0) csvLines.push('');
                 if (scope === 'combined') {
                     csvLines.push(escapeCSV('=== 同工通告彙編 ==='));
