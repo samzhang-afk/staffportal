@@ -7,7 +7,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="WorkPulse">
     <meta name="theme-color" content="#003366">
-    <title>WorkPulse 企業門戶 — 平光同工考勤與通告系統</title>
+    <title>平光同工系統</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,8 +49,8 @@
                     <input type="text" id="login-username-input" required placeholder="例如：PKG-001 或 Thomas Lee" autocomplete="username" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 </div>
                 <div>
-                    <label class="block font-semibold text-slate-700 mb-1">密碼 / PIN（預設 1234）</label>
-                    <input type="password" id="login-pin" value="1234" placeholder="輸入 PIN" autocomplete="current-password" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <label class="block font-semibold text-slate-700 mb-1">密碼 / PIN</label>
+                    <input type="password" id="login-pin" required value="" placeholder="請輸入密碼 / PIN" autocomplete="current-password" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 </div>
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white font-bold text-sm transition shadow-sm">
                     登入系統
@@ -106,6 +106,10 @@
                     <i data-lucide="bell" class="w-3.5 h-3.5"></i>
                     <span class="hidden sm:inline">手機提醒</span>
                 </button>
+                <button type="button" id="cloud-sync-btn" onclick="openCloudSyncModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold transition" title="Google Sheets 雲端同步設定">
+                    <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+                    <span id="cloud-sync-label" class="hidden sm:inline">本機模式</span>
+                </button>
 
                 <button type="button" id="logout-btn" onclick="logout()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
                     <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
@@ -117,6 +121,17 @@
 
     <!-- MAIN CONTENT -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+
+        <!-- Local Mode Warning Banner (Visible when Google Sheets is NOT connected) -->
+        <div id="local-mode-banner" class="hidden rounded-2xl bg-amber-50 border border-amber-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 shadow-xs no-print">
+            <div class="flex items-center gap-2">
+                <i data-lucide="wifi-off" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                <span>目前為<strong>本機模式</strong>，資料只儲存在此手機／瀏覽器。如要跨裝置即時同步，請連接 Google Sheets。</span>
+            </div>
+            <button type="button" onclick="openCloudSyncModal()" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold transition shrink-0">
+                立即連接 Google Sheets
+            </button>
+        </div>
 
         <!-- VIEW 1: DASHBOARD -->
         <section id="view-dashboard" class="space-y-4 fade-in">
@@ -190,6 +205,37 @@
                     <input type="date" id="att-date-filter" onchange="renderAttendanceTable()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     <button type="button" onclick="document.getElementById('att-search').value='';document.getElementById('att-date-filter').value='';renderAttendanceTable();" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200 transition">重設篩選</button>
                 </div>
+                <div id="att-admin-add-form" class="hidden px-4 py-3 bg-indigo-50/70 border-b border-indigo-200 grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
+                    <div>
+                        <label class="block text-[10px] font-bold text-indigo-900 mb-1">選擇同工 (Staff Name)</label>
+                        <select id="att-new-staff-select" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-indigo-900 mb-1">日期</label>
+                        <input type="date" id="att-new-date" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-indigo-900 mb-1">簽到時間</label>
+                        <input type="time" id="att-new-timein" value="09:00" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-indigo-900 mb-1">簽退時間</label>
+                        <input type="time" id="att-new-timeout" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-indigo-900 mb-1">狀態</label>
+                        <select id="att-new-status" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white font-bold">
+                            <option value="Present">Present</option>
+                            <option value="Late">Late</option>
+                            <option value="Absent">Absent</option>
+                            <option value="Leave">Leave</option>
+                        </select>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button type="button" onclick="submitCustomAttendanceRecord()" class="flex-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">加入</button>
+                        <button type="button" onclick="document.getElementById('att-admin-add-form').classList.add('hidden')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold">取消</button>
+                    </div>
+                </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse text-xs">
                         <thead>
@@ -210,99 +256,62 @@
             </div>
         </section>
 
-        <!-- VIEW 3: EVENTS -->
-        <section id="view-events" class="hidden space-y-3 fade-in">
-            <div class="bg-[#e8eff7] border border-[#9db4d0] rounded-xl shadow-xs overflow-hidden text-xs">
-                <div class="bg-[#003366] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <i data-lucide="clipboard-check" class="w-4 h-4 text-sky-300"></i>
-                        <span class="font-bold tracking-wide">活動考勤點名表 (Events Attendance)</span>
+        <!-- VIEW 3: EVENTS ATTENDANCE -->
+        <section id="view-events" class="hidden space-y-4 fade-in">
+            <div class="bg-white rounded-2xl border border-[#b7c8dd] shadow-xs overflow-hidden">
+                <div class="bg-[#003366] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-bold tracking-wide">活動考勤點名表 (CAS Style)</h2>
+                        <p id="evt-system-time" class="text-[11px] text-sky-100 font-mono mt-0.5">System Time: --</p>
                     </div>
-                    <span id="evt-system-time" class="font-mono text-[11px] text-sky-200">System Time: --</span>
-                </div>
-
-                <div class="p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 border-b border-[#b7c8dd]">
-                    <div class="lg:col-span-8 bg-white border border-[#b7c8dd] rounded-lg p-3 space-y-2.5">
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                            <label class="sm:col-span-2 font-bold text-[#003366]">Module / 活動</label>
-                            <div class="sm:col-span-10 flex flex-wrap gap-2">
-                                <select id="evt-module-select" onchange="onEventModuleChange()" class="flex-1 min-w-[180px] border border-slate-300 rounded px-2 py-1 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#005a8c]"></select>
-                                <input type="text" id="evt-new-module-input" placeholder="輸入新活動名稱..." class="hidden flex-1 min-w-[140px] border border-indigo-300 rounded px-2 py-1 text-xs bg-white">
-                                <button type="button" id="evt-add-module-btn" onclick="addCustomEventModule()" class="hidden px-2.5 py-1 rounded bg-[#005a8c] hover:bg-[#00446b] text-white font-bold text-[11px] transition shrink-0">+ 新增活動</button>
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                            <label class="sm:col-span-2 font-bold text-[#003366]">Period</label>
-                            <div class="sm:col-span-10 flex flex-wrap items-center gap-2">
-                                <input type="date" id="evt-date" class="border border-slate-300 rounded px-2 py-1 text-xs">
-                                <input type="time" id="evt-start" value="09:00" class="border border-slate-300 rounded px-2 py-1 text-xs">
-                                <span class="text-slate-400">–</span>
-                                <input type="time" id="evt-end" value="12:30" class="border border-slate-300 rounded px-2 py-1 text-xs">
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                            <label class="sm:col-span-2 font-bold text-[#003366]">Early Bird</label>
-                            <div class="sm:col-span-10 flex flex-wrap items-center gap-2 text-[11px]">
-                                <input type="number" value="0" min="0" class="w-12 border border-slate-300 rounded px-1.5 py-0.5 text-center"> min
-                                <span class="ml-2 font-bold text-[#003366]">Grace</span>
-                                <input type="number" value="15" min="0" class="w-12 border border-slate-300 rounded px-1.5 py-0.5 text-center"> min
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                            <label class="sm:col-span-2 font-bold text-[#003366]">Venue</label>
-                            <div class="sm:col-span-4 flex flex-wrap gap-1">
-                                <select id="evt-venue" class="flex-1 min-w-0 border border-slate-300 rounded px-2 py-1 text-xs bg-white"></select>
-                                <input type="text" id="evt-new-venue-input" placeholder="自訂地點..." class="hidden w-28 border border-indigo-300 rounded px-2 py-1 text-xs bg-white">
-                                <button type="button" id="evt-add-venue-btn" onclick="addCustomEventVenue()" class="hidden px-2 py-1 rounded bg-slate-700 hover:bg-slate-800 text-white font-bold text-[11px] transition shrink-0" title="自訂地點">+</button>
-                            </div>
-                            <label class="sm:col-span-2 font-bold text-[#003366] sm:text-right">Remark</label>
-                            <div class="sm:col-span-4">
-                                <input type="text" id="evt-remark" placeholder="備註事項..." class="w-full border border-slate-300 rounded px-2 py-1 text-xs">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="lg:col-span-4 flex flex-col justify-between gap-2">
-                        <div class="grid grid-cols-2 gap-2">
-                            <div class="bg-white border border-[#b7c8dd] rounded-lg p-2.5 text-center">
-                                <div class="text-[11px] font-bold text-[#003366]">Present</div>
-                                <div id="evt-count-present" class="text-2xl font-extrabold text-emerald-700">0</div>
-                            </div>
-                            <div class="bg-white border border-[#b7c8dd] rounded-lg p-2.5 text-center">
-                                <div class="text-[11px] font-bold text-[#003366]">Others / Late</div>
-                                <div id="evt-count-others" class="text-2xl font-extrabold text-amber-600">0</div>
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap gap-1.5">
-                            <button type="button" onclick="loadAllStaffToEvent()" class="flex-1 px-2.5 py-2 rounded-lg bg-[#005a8c] hover:bg-[#00446b] text-white font-bold text-xs transition">載入全體同工</button>
-                            <button type="button" onclick="addEventGuestQuick()" class="px-2.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition">+ 新增訪客</button>
-                            <button type="button" onclick="markAllEventPresent()" class="px-2.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">全選出席</button>
-                            <button type="button" onclick="exportEventCSV()" class="px-2.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-[#9db4d0] text-[#003366] font-bold text-xs transition">Export CSV</button>
-                        </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-300/60 text-white font-bold">Present: <span id="evt-count-present">0</span></span>
+                        <span class="px-2.5 py-1 rounded bg-amber-500/20 border border-amber-300/60 text-white font-bold">Others / Late: <span id="evt-count-others">0</span></span>
                     </div>
                 </div>
-
-                <div class="px-4 py-2 bg-[#d9e4f2] border-b border-[#b7c8dd] flex flex-wrap items-center justify-between gap-2">
-                    <span class="font-bold text-[#003366] text-[11px]">Roll-Call List (雙欄點名表)</span>
-                    <div class="flex items-center gap-3 text-[11px] text-[#003366]">
-                        <span class="font-bold">Sort by:</span>
-                        <label class="inline-flex items-center gap-1 cursor-pointer">
-                            <input type="radio" name="evt-sort" value="az" checked onchange="renderEventsView()"> A–Z
-                        </label>
-                        <label class="inline-flex items-center gap-1 cursor-pointer">
-                            <input type="radio" name="evt-sort" value="id" onchange="renderEventsView()"> Staff ID
-                        </label>
+                <div class="p-4 bg-[#eef3f9] border-b border-[#b7c8dd] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div class="space-y-1">
+                        <label class="font-bold text-slate-700">Module / 活動</label>
+                        <select id="evt-module-select" onchange="onEventModuleChange()" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"></select>
+                        <div class="flex gap-1.5 pt-1">
+                            <input type="text" id="evt-new-module-input" placeholder="新活動名稱..." class="hidden flex-1 rounded-lg border border-slate-300 px-2 py-1 bg-white">
+                            <button type="button" id="evt-add-module-btn" onclick="addCustomEventModule()" class="hidden px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">+ 新增活動</button>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="font-bold text-slate-700">Venue / 地點</label>
+                        <select id="evt-venue" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"></select>
+                        <div class="flex gap-1.5 pt-1">
+                            <input type="text" id="evt-new-venue-input" placeholder="自訂地點..." class="hidden flex-1 rounded-lg border border-slate-300 px-2 py-1 bg-white">
+                            <button type="button" id="evt-add-venue-btn" onclick="addCustomEventVenue()" class="hidden px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">+</button>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="font-bold text-slate-700">活動日期</label>
+                        <input type="date" id="evt-date" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
                     </div>
                 </div>
-
-                <div id="evt-rollcall-grid" class="p-3 bg-white grid grid-cols-1 lg:grid-cols-2 gap-3 overflow-x-auto"></div>
-
-                <div class="p-3 bg-[#e8eff7] border-t border-[#b7c8dd] flex flex-wrap items-center gap-2">
-                    <span class="font-bold text-[#003366] mr-1">Add New Record:</span>
-                    <input type="text" id="evt-add-name" placeholder="Staff ID / Name / Guest" class="flex-1 min-w-[160px] border border-slate-300 rounded px-2.5 py-1.5 bg-white text-xs">
-                    <label class="text-[11px] font-bold text-[#003366]">In Time:</label>
-                    <input type="time" id="evt-add-time" class="border border-slate-300 rounded px-2 py-1.5 bg-white text-xs">
-                    <button type="button" onclick="addEventRecord()" class="px-3.5 py-1.5 rounded bg-[#005a8c] hover:bg-[#00446b] text-white font-bold text-xs transition">Add Record</button>
+                <div class="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="loadAllStaffToEvent()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">載入全體同工</button>
+                        <button type="button" onclick="markAllEventPresent()" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 font-bold text-emerald-800">全選出席</button>
+                        <button type="button" onclick="addEventGuestQuick()" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 font-bold text-amber-800">+ 新增訪客</button>
+                        <button type="button" onclick="exportEventCSV()" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 font-bold text-indigo-800">Export CSV</button>
+                    </div>
+                    <div class="flex items-center gap-2 text-slate-600 font-semibold">
+                        <span>Sort by:</span>
+                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="radio" name="evt-sort" value="az" checked onchange="renderEventsView()"> A–Z</label>
+                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="radio" name="evt-sort" value="id" onchange="renderEventsView()"> Staff ID</label>
+                    </div>
+                </div>
+                <div class="p-3 overflow-x-auto">
+                    <div id="evt-rollcall-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+                </div>
+                <div class="p-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-2 text-xs">
+                    <span class="font-bold text-slate-700">Add New Record:</span>
+                    <input type="text" id="evt-add-name" placeholder="Staff ID / Name / Guest" class="flex-1 min-w-[160px] rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
+                    <input type="time" id="evt-add-time" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
+                    <button type="button" onclick="addEventRecord()" class="px-3 py-1.5 rounded-lg bg-[#003366] hover:bg-[#002244] text-white font-bold">Add Record</button>
                 </div>
             </div>
         </section>
@@ -311,19 +320,21 @@
         <section id="view-staff" class="hidden space-y-4 fade-in">
             <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                 <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-sm font-bold text-slate-900">同工名單管理（共 <span id="staff-roster-count">0</span> 位平光同工）</h2>
-                    <button type="button" id="staff-add-btn" onclick="toggleStaffForm()" class="hidden px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">+ 新增同工</button>
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">同工名單管理 (<span id="staff-roster-count">0</span> 人)</h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">管理員可新增、編輯及移除平光同工資料與登入 PIN</p>
+                    </div>
+                    <button type="button" id="staff-add-btn" onclick="toggleStaffForm()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs">
+                        <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> + 新增同工
+                    </button>
                 </div>
-                <div id="staff-inline-form" class="hidden p-4 bg-indigo-50/70 border-b border-indigo-200 grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs">
+                <div id="staff-inline-form" class="hidden px-4 py-3 bg-indigo-50/70 border-b border-indigo-200 grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
                     <input type="hidden" id="staff-edit-idx" value="-1">
-                    <input type="text" id="staff-f-name" placeholder="姓名 *" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
-                    <input type="text" id="staff-f-role" placeholder="職位（如：同工）" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
-                    <input type="text" id="staff-f-group" placeholder="組別（如：平光團隊）" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
-                    <select id="staff-f-sysrole" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
-                        <option value="staff">Staff (一般同工)</option>
-                        <option value="admin">Admin (管理員)</option>
-                    </select>
-                    <input type="text" id="staff-f-pin" placeholder="PIN (預設 1234)" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
+                    <div><label class="block text-[10px] font-bold text-indigo-900 mb-1">姓名</label><input type="text" id="staff-f-name" placeholder="例如：Chan Tai Man" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"></div>
+                    <div><label class="block text-[10px] font-bold text-indigo-900 mb-1">職位</label><input type="text" id="staff-f-role" value="同工" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"></div>
+                    <div><label class="block text-[10px] font-bold text-indigo-900 mb-1">組別</label><input type="text" id="staff-f-group" value="平光團隊" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"></div>
+                    <div><label class="block text-[10px] font-bold text-indigo-900 mb-1">系統權限</label><select id="staff-f-sysrole" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white"><option value="staff">Staff</option><option value="admin">Admin</option></select></div>
+                    <div><label class="block text-[10px] font-bold text-indigo-900 mb-1">登入 PIN</label><input type="text" id="staff-f-pin" value="1234" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white font-mono"></div>
                     <div class="flex gap-1.5">
                         <button type="button" onclick="saveStaffInlineForm()" class="flex-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">儲存</button>
                         <button type="button" onclick="toggleStaffForm(false)" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold">取消</button>
@@ -662,6 +673,30 @@
         </div>
     </div>
 
+    <!-- Google Sheets Cloud Sync Modal -->
+    <div id="cloud-sync-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4 fade-in">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="cloud" class="w-5 h-5 text-emerald-600"></i>
+                    Google Sheets 跨裝置自動同步設定
+                </h3>
+                <button type="button" onclick="document.getElementById('cloud-sync-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 p-1">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="space-y-2 text-xs text-slate-600">
+                <p>貼上您的 <strong>Google Apps Script 網頁應用程式網址</strong>（結尾為 <code>/exec</code>），即可將考勤、名單、通告及 H08 案件同步至 Google Sheets：</p>
+                <input type="url" id="cloud-sync-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="saveCloudSyncUrl()" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">儲存並立即同步</button>
+                <button type="button" onclick="copyCloudSyncShareLink()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold transition">複製免設定連結</button>
+                <button type="button" onclick="disconnectCloudSync()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition">中斷</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         function getDefaultStaffRoster() {
             const names = [
@@ -738,6 +773,132 @@
             localStorage.setItem('wp_pkg_event_rollcall', JSON.stringify(state.eventRollcall));
             localStorage.setItem('wp_pkg_notices', JSON.stringify(state.notices));
             localStorage.setItem('wp_pkg_h08_cases', JSON.stringify(state.h08Cases));
+            if (typeof syncChannel !== 'undefined' && syncChannel) {
+                syncChannel.postMessage({ type: 'wp_sync', ts: Date.now() });
+            }
+            if (typeof pushToGoogleSheet === 'function' && localStorage.getItem('wp_gas_sync_url')) {
+                pushToGoogleSheet();
+            }
+        }
+
+        // Google Sheets / Apps Script Cloud Sync
+        function updateCloudSyncBadge(status = 'local') {
+            const btn = document.getElementById('cloud-sync-btn');
+            const lbl = document.getElementById('cloud-sync-label');
+            const banner = document.getElementById('local-mode-banner');
+            if (!btn || !lbl) return;
+            if (status === 'synced') {
+                btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-bold transition';
+                lbl.textContent = '雲端已同步';
+                banner?.classList.add('hidden');
+            } else if (status === 'syncing') {
+                btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-800 text-xs font-bold transition';
+                lbl.textContent = '同步中...';
+                banner?.classList.add('hidden');
+            } else {
+                btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold transition';
+                lbl.textContent = '本機模式';
+                banner?.classList.remove('hidden');
+            }
+        }
+
+        function openCloudSyncModal() {
+            const inp = document.getElementById('cloud-sync-url-input');
+            if (inp) inp.value = localStorage.getItem('wp_gas_sync_url') || '';
+            document.getElementById('cloud-sync-modal')?.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function saveCloudSyncUrl() {
+            const url = (document.getElementById('cloud-sync-url-input')?.value || '').trim();
+            if (!url || !url.startsWith('https://script.google.com/')) {
+                showToast('請輸入有效的 Google Apps Script 網址（以 https://script.google.com/ 開頭）。', 'warning');
+                return;
+            }
+            localStorage.setItem('wp_gas_sync_url', url);
+            document.getElementById('cloud-sync-modal')?.classList.add('hidden');
+            syncFromGoogleSheet(true);
+        }
+
+        function disconnectCloudSync() {
+            localStorage.removeItem('wp_gas_sync_url');
+            updateCloudSyncBadge('local');
+            document.getElementById('cloud-sync-modal')?.classList.add('hidden');
+            showToast('已中斷 Google Sheets 雲端同步，改為本機模式。', 'info');
+        }
+
+        function copyCloudSyncShareLink() {
+            const url = localStorage.getItem('wp_gas_sync_url') || (document.getElementById('cloud-sync-url-input')?.value || '').trim();
+            if (!url) { showToast('請先儲存 Google Apps Script 網址。', 'warning'); return; }
+            const share = `${window.location.href.split('?')[0].split('#')[0]}?gas=${encodeURIComponent(url)}`;
+            const ta = document.createElement('textarea');
+            ta.value = share;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showToast('已複製同工免設定雲端同步連結！', 'info');
+        }
+
+        async function syncFromGoogleSheet(showMsg = false) {
+            const url = localStorage.getItem('wp_gas_sync_url');
+            if (!url) { updateCloudSyncBadge('local'); return; }
+            updateCloudSyncBadge('syncing');
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                if (data && data.status === 'ok' && data.payload) {
+                    const p = data.payload;
+                    if (Array.isArray(p.staff)) state.staff = p.staff;
+                    if (Array.isArray(p.attendance)) state.attendance = p.attendance;
+                    if (Array.isArray(p.eventModules)) state.eventModules = p.eventModules;
+                    if (Array.isArray(p.eventVenues)) state.eventVenues = p.eventVenues;
+                    if (Array.isArray(p.eventRollcall)) state.eventRollcall = p.eventRollcall;
+                    if (Array.isArray(p.notices)) state.notices = p.notices;
+                    if (Array.isArray(p.h08Cases)) state.h08Cases = p.h08Cases;
+                    refreshAllViews();
+                    if (state.activeTab === 'h08') renderH08Module();
+                } else if (data && data.status === 'empty') {
+                    await pushToGoogleSheet();
+                }
+                updateCloudSyncBadge('synced');
+                if (showMsg) showToast('已與 Google Sheets 雲端同步完成！');
+            } catch (err) {
+                updateCloudSyncBadge('local');
+                if (showMsg) showToast('雲端同步失敗，請確認 Apps Script 權限已設為「任何人 (Anyone)」。', 'error');
+            }
+        }
+
+        let gasPushTimer = null;
+        function pushToGoogleSheet() {
+            const url = localStorage.getItem('wp_gas_sync_url');
+            if (!url) return;
+            clearTimeout(gasPushTimer);
+            gasPushTimer = setTimeout(async () => {
+                try {
+                    updateCloudSyncBadge('syncing');
+                    await fetch(url, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            action: 'save',
+                            payload: {
+                                staff: state.staff,
+                                attendance: state.attendance,
+                                eventModules: state.eventModules,
+                                eventVenues: state.eventVenues,
+                                eventRollcall: state.eventRollcall,
+                                notices: state.notices,
+                                h08Cases: state.h08Cases
+                            }
+                        })
+                    });
+                    updateCloudSyncBadge('synced');
+                } catch {
+                    updateCloudSyncBadge('local');
+                }
+            }, 300);
         }
 
         function isCurrentUserAdmin() {
@@ -751,8 +912,8 @@
             const styles = {
                 success: 'bg-slate-900 text-white border-slate-800',
                 info: 'bg-indigo-600 text-white border-indigo-500',
-                error: 'bg-rose-600 text-white border-rose-500',
-                warning: 'bg-amber-600 text-white border-amber-500'
+                warning: 'bg-amber-600 text-white border-amber-500',
+                error: 'bg-rose-600 text-white border-rose-500'
             };
             el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-medium transition-opacity duration-300 ${styles[type] || styles.success}`;
             el.textContent = msg;
@@ -760,70 +921,7 @@
             setTimeout(() => {
                 el.style.opacity = '0';
                 setTimeout(() => el.remove(), 300);
-            }, 3200);
-        }
-
-        function handleLogin(e) {
-            e.preventDefault();
-            const rawInput = (document.getElementById('login-username-input')?.value || '').trim().toLowerCase();
-            const normalizedInput = rawInput.replace(/[\s._-]+/g, '');
-            const pin = (document.getElementById('login-pin')?.value || '').trim();
-            if (!rawInput) {
-                showToast('請輸入用戶名稱或同工編號。', 'warning');
-                return;
-            }
-            const user = state.staff.find(s =>
-                s.staffId.toLowerCase() === rawInput ||
-                s.name.toLowerCase() === rawInput ||
-                s.name.toLowerCase().replace(/[\s._-]+/g, '') === normalizedInput
-            );
-            if (!user) {
-                showToast('找不到此用戶名稱或同工編號，請檢查後重試。', 'error');
-                return;
-            }
-            if (user.pin && pin !== user.pin) {
-                showToast('密碼 / PIN 不正確。', 'error');
-                return;
-            }
-            state.currentUser = user;
-            state.isGuestH08Mode = false;
-            document.getElementById('login-overlay').classList.add('hidden');
-            document.getElementById('guest-return-login-btn').classList.add('hidden');
-            document.getElementById('header-user-name').textContent = user.name;
-            refreshAllViews();
-            switchTab('events');
-            showToast(`歡迎回來，${user.name}！`);
-        }
-
-        function logout() {
-            state.currentUser = null;
-            state.isGuestH08Mode = false;
-            document.getElementById('login-overlay').classList.remove('hidden');
-        }
-
-        function openGuestH08Mode() {
-            state.isGuestH08Mode = true;
-            document.getElementById('login-overlay').classList.add('hidden');
-            document.getElementById('guest-return-login-btn').classList.remove('hidden');
-            createNewH08Case(true, 'guest');
-            switchTab('h08');
-        }
-
-        function exitGuestH08Mode() {
-            state.isGuestH08Mode = false;
-            document.getElementById('guest-return-login-btn').classList.add('hidden');
-            document.getElementById('login-overlay').classList.remove('hidden');
-        }
-
-        function copyGuestH08Link() {
-            const url = `${window.location.href.split('?')[0].split('#')[0]}?mode=guest-h08`;
-            const ta = document.createElement('textarea');
-            ta.value = url;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            ta.remove();
-            showToast('已複製訪客免登入 H08 填寫連結！', 'success');
+            }, 3000);
         }
 
         function switchTab(tab) {
@@ -831,11 +929,103 @@
             ['dashboard', 'attendance', 'events', 'staff', 'notices', 'h08'].forEach(t => {
                 document.getElementById(`view-${t}`)?.classList.toggle('hidden', t !== tab);
             });
-            if (tab === 'attendance') renderAttendanceTable();
-            if (tab === 'events') renderEventsView();
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === tab;
+                btn.classList.toggle('bg-slate-900', isActive);
+                btn.classList.toggle('text-white', isActive);
+            });
             if (tab === 'h08') renderH08Module();
-            lucide.createIcons();
+            if (tab === 'events') renderEventsView();
+            if (tab === 'attendance') renderAttendanceTable();
+            if (window.lucide) lucide.createIcons();
         }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const rawUser = (document.getElementById('login-username-input')?.value || '').trim().toLowerCase();
+            const pin = (document.getElementById('login-pin')?.value || '').trim();
+            if (!rawUser || !pin) {
+                showToast('請輸入用戶名稱及密碼 / PIN。', 'warning');
+                return;
+            }
+            const user = state.staff.find(s => {
+                const idLower = String(s.staffId || '').toLowerCase();
+                const nameLower = String(s.name || '').toLowerCase();
+                const dotName = nameLower.replace(/\s+/g, '.');
+                const compactName = nameLower.replace(/\s+/g, '');
+                return rawUser === idLower || rawUser === nameLower || rawUser === dotName || rawUser === compactName;
+            });
+            if (!user) {
+                showToast('找不到此同工帳號，請檢查用戶名稱或同工編號。', 'error');
+                return;
+            }
+            if (String(user.pin || '1234') !== pin && pin !== user.staffId) {
+                showToast('密碼 / PIN 不正確。', 'error');
+                return;
+            }
+            state.currentUser = user;
+            state.isGuestH08Mode = false;
+            document.getElementById('login-overlay')?.classList.add('hidden');
+            document.getElementById('guest-return-login-btn')?.classList.add('hidden');
+            const nameEl = document.getElementById('header-user-name');
+            if (nameEl) nameEl.textContent = `${user.name} (登出)`;
+            refreshAllViews();
+            switchTab('dashboard');
+            showToast(`歡迎回來，${user.name}！`);
+        }
+
+        function logout() {
+            state.currentUser = null;
+            state.isGuestH08Mode = false;
+            const pinEl = document.getElementById('login-pin');
+            if (pinEl) pinEl.value = '';
+            document.getElementById('login-overlay')?.classList.remove('hidden');
+            document.getElementById('guest-return-login-btn')?.classList.add('hidden');
+            showToast('已登出系統。', 'info');
+        }
+
+        function openGuestH08Mode() {
+            state.isGuestH08Mode = true;
+            state.currentUser = null;
+            document.getElementById('login-overlay')?.classList.add('hidden');
+            document.getElementById('guest-return-login-btn')?.classList.remove('hidden');
+            createNewH08Case(true, 'guest');
+            switchTab('h08');
+            showToast('已進入訪客免登入 H08 填寫模式。', 'info');
+        }
+
+        function exitGuestH08Mode() {
+            state.isGuestH08Mode = false;
+            document.getElementById('guest-return-login-btn')?.classList.add('hidden');
+            document.getElementById('login-overlay')?.classList.remove('hidden');
+        }
+
+        function copyGuestH08Link() {
+            const link = `${window.location.href.split('?')[0].split('#')[0]}?mode=guest-h08`;
+            const ta = document.createElement('textarea');
+            ta.value = link;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showToast('已複製訪客免登入 H08 填寫連結！', 'info');
+        }
+
+        const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('workpulse_realtime_sync') : null;
+        if (syncChannel) {
+            syncChannel.onmessage = () => {
+                loadState();
+                refreshAllViews();
+                if (state.activeTab === 'h08') renderH08Module();
+            };
+        }
+        window.addEventListener('storage', (e) => {
+            if (e.key && e.key.startsWith('wp_pkg_')) {
+                loadState();
+                refreshAllViews();
+                if (state.activeTab === 'h08') renderH08Module();
+            }
+        });
 
         function renderAttendanceTable() {
             const tbody = document.getElementById('full-attendance-tbody');
@@ -897,19 +1087,37 @@
 
         function addCustomAttendanceRecord() {
             if (!isCurrentUserAdmin()) return;
-            const s = state.staff[0] || { staffId: 'PKG-001', name: 'New Staff', group: '平光團隊' };
+            const form = document.getElementById('att-admin-add-form');
+            const sel = document.getElementById('att-new-staff-select');
+            const dInp = document.getElementById('att-new-date');
+            if (!form || !sel) return;
+            sel.innerHTML = state.staff.map(s => `<option value="${escapeHTML(s.staffId)}">${escapeHTML(s.staffId)} — ${escapeHTML(s.name)}</option>`).join('');
+            if (dInp && !dInp.value) dInp.value = getTodayStr();
+            form.classList.toggle('hidden');
+        }
+
+        function submitCustomAttendanceRecord() {
+            if (!isCurrentUserAdmin()) return;
+            const staffId = document.getElementById('att-new-staff-select')?.value;
+            const s = state.staff.find(x => x.staffId === staffId) || state.staff[0];
+            if (!s) return;
+            const date = document.getElementById('att-new-date')?.value || getTodayStr();
+            const timeIn = document.getElementById('att-new-timein')?.value || '09:00';
+            const timeOut = document.getElementById('att-new-timeout')?.value || '';
+            const status = document.getElementById('att-new-status')?.value || 'Present';
             state.attendance.unshift({
-                date: getTodayStr(),
+                date,
                 staffId: s.staffId,
                 name: s.name,
                 department: s.group,
-                timeIn: formatCurrentTime(),
-                timeOut: '',
-                status: 'Present'
+                timeIn,
+                timeOut,
+                status
             });
+            document.getElementById('att-admin-add-form')?.classList.add('hidden');
             saveState();
             renderAttendanceTable();
-            showToast('已新增一筆考勤紀錄，請直接於表格內編輯時間與狀態。');
+            showToast(`已新增同工「${s.name}」的考勤紀錄！`);
         }
 
         function clockInCurrentUser() {
@@ -1726,8 +1934,17 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             loadState();
-            refreshAllViews();
             const params = new URLSearchParams(window.location.search);
+            const gasParam = params.get('gas');
+            if (gasParam && gasParam.startsWith('https://script.google.com/')) {
+                localStorage.setItem('wp_gas_sync_url', gasParam);
+            }
+            refreshAllViews();
+            if (localStorage.getItem('wp_gas_sync_url')) {
+                syncFromGoogleSheet(false);
+            } else {
+                updateCloudSyncBadge('local');
+            }
             if (params.get('mode') === 'guest-h08' || window.location.hash === '#guest-h08') {
                 openGuestH08Mode();
             }
