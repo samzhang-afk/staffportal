@@ -1,901 +1,3 @@
-<!DOCTYPE html>
-<html lang="zh-HK">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="WorkPulse">
-    <meta name="theme-color" content="#003366">
-    <title>WorkPulse 企業門戶 — 平光同工考勤與通告系統</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <style>
-        body {
-            font-family: 'Noto Sans TC', 'Inter', -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", sans-serif;
-            background-color: #f1f5f9;
-        }
-        .fade-in { animation: fadeIn 0.2s ease-out; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
-        .sig-canvas { touch-action: none; cursor: crosshair; }
-        @media print {
-            .no-print { display: none !important; }
-            body { background: #fff !important; }
-        }
-    </style>
-</head>
-<body class="text-slate-800 antialiased min-h-screen flex flex-col pb-20 md:pb-0">
-
-    <!-- Toast Container -->
-    <div id="toast-container" class="fixed bottom-20 md:bottom-5 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none no-print"></div>
-
-    <!-- LOGIN OVERLAY -->
-    <div id="login-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-xs p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 fade-in">
-            <div class="text-center space-y-1.5">
-                <div class="w-12 h-12 rounded-2xl bg-[#003366] text-white flex items-center justify-center mx-auto shadow-md">
-                    <i data-lucide="shield-check" class="w-6 h-6"></i>
-                </div>
-                <h1 class="text-xl font-bold text-slate-900">WorkPulse 企業門戶</h1>
-                <p class="text-xs text-slate-500">平光 Ping Kwong 同工考勤與通告系統（pkghk.org）</p>
-            </div>
-
-            <form onsubmit="handleLogin(event)" class="space-y-3.5 text-xs">
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">用戶名稱 / 同工編號 (Username / Staff ID)</label>
-                    <input type="text" id="login-username-input" required placeholder="例如：PKG-001 或 Thomas Lee" autocomplete="username" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">密碼 / PIN</label>
-                    <input type="password" id="login-pin" required value="" placeholder="請輸入密碼 / PIN" autocomplete="current-password" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                </div>
-                <button type="submit" class="w-full py-2.5 rounded-xl bg-[#003366] hover:bg-[#002244] text-white font-bold text-sm transition shadow-sm">
-                    登入系統
-                </button>
-            </form>
-
-            <div class="pt-3 border-t border-slate-100 space-y-2">
-                <button type="button" onclick="openGuestH08Mode()" class="w-full py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-xs flex items-center justify-center gap-1.5 transition">
-                    <i data-lucide="file-warning" class="w-4 h-4"></i>
-                    訪客免登入直接填寫 H08 事件記錄
-                </button>
-                <button type="button" onclick="triggerAddToHomeScreen()" class="w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-semibold text-xs flex items-center justify-center gap-1.5 transition">
-                    <i data-lucide="smartphone" class="w-4 h-4"></i>
-                    加到手機主畫面 (App 模式)
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- HEADER -->
-    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs no-print">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-xl bg-[#003366] text-white flex items-center justify-center shrink-0">
-                    <i data-lucide="layers" class="w-4 h-4"></i>
-                </div>
-                <div class="truncate">
-                    <div class="text-sm font-bold text-slate-900 leading-tight truncate">WorkPulse 企業門戶</div>
-                    <div class="text-[10px] text-slate-500 truncate">平光 Ping Kwong</div>
-                </div>
-            </div>
-
-            <!-- Desktop Navigation -->
-            <nav id="desktop-nav" class="hidden md:flex items-center gap-1">
-                <button type="button" data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">儀表板</button>
-                <button type="button" data-tab="attendance" onclick="switchTab('attendance')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">同工考勤</button>
-                <button type="button" data-tab="events" onclick="switchTab('events')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">活動考勤</button>
-                <button type="button" data-tab="staff" onclick="switchTab('staff')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">同工名單</button>
-                <button type="button" data-tab="notices" onclick="switchTab('notices')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">通告欄</button>
-                <button type="button" data-tab="h08" onclick="switchTab('h08')" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100">H08 事件記錄</button>
-                <button type="button" data-tab="customize" onclick="openCustomizeTab()" class="nav-btn admin-only-nav hidden px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100">自訂網頁</button>
-            </nav>
-
-            <!-- Right Actions -->
-            <div class="flex items-center gap-1.5 shrink-0">
-                <button id="guest-return-login-btn" onclick="exitGuestH08Mode()" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition">返回登入頁</button>
-
-                <button type="button" id="install-pwa-btn" onclick="triggerAddToHomeScreen()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold transition">
-                    <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
-                    <span class="hidden sm:inline">加到手機主畫面</span>
-                    <span class="sm:hidden">加到桌面</span>
-                </button>
-                <button type="button" id="phone-remind-btn" onclick="togglePhoneReminder()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold transition" title="開啟手機提醒通知">
-                    <i data-lucide="bell" class="w-3.5 h-3.5"></i>
-                    <span class="hidden sm:inline">手機提醒</span>
-                </button>
-                <button type="button" id="cloud-sync-btn" onclick="openCloudSyncModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold transition" title="Google Sheets 雲端同步設定">
-                    <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
-                    <span id="cloud-sync-label" class="hidden sm:inline">本機模式</span>
-                </button>
-
-                <button type="button" id="logout-btn" onclick="logout()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
-                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-                    <span class="hidden sm:inline" id="header-user-name">登出</span>
-                </button>
-            </div>
-        </div>
-    </header>
-
-    <!-- MAIN CONTENT -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
-
-        <!-- Local Mode Warning Banner (Visible when Google Sheets is NOT connected) -->
-        <div id="local-mode-banner" class="hidden rounded-2xl bg-amber-50 border border-amber-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 shadow-xs no-print">
-            <div class="flex items-center gap-2">
-                <i data-lucide="wifi-off" class="w-4 h-4 text-amber-600 shrink-0"></i>
-                <span>目前為<strong>本機模式</strong>，資料只儲存在此手機／瀏覽器。如要跨裝置即時同步，請連接 Google Sheets。</span>
-            </div>
-            <button type="button" onclick="openCloudSyncModal()" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold transition shrink-0">
-                立即連接 Google Sheets
-            </button>
-        </div>
-
-        <!-- VIEW 1: DASHBOARD -->
-        <section id="view-dashboard" class="space-y-4 fade-in">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-                    <div class="text-xs text-slate-500">平光同工總數</div>
-                    <div id="kpi-total-staff" class="text-2xl font-bold text-slate-900 mt-1">0</div>
-                </div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-                    <div class="text-xs text-slate-500">今日活動出席</div>
-                    <div id="kpi-event-present" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
-                </div>
-                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-                    <div class="text-xs text-slate-500">有效通告</div>
-                    <div id="kpi-notices-count" class="text-2xl font-bold text-indigo-600 mt-1">0</div>
-                </div>
-                <div class="bg-white p-4 rounded-2xl border border-rose-200 shadow-xs">
-                    <div class="text-xs text-rose-700">H08 案件數</div>
-                    <div id="kpi-h08-count" class="text-2xl font-bold text-rose-600 mt-1">0</div>
-                </div>
-            </div>
-
-            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
-                <h2 class="text-sm font-bold text-slate-900">快速功能</h2>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                    <button type="button" onclick="switchTab('events')" class="p-3 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 font-bold flex flex-col items-center gap-1.5 transition">
-                        <i data-lucide="clipboard-check" class="w-5 h-5"></i>
-                        活動考勤
-                    </button>
-                    <button type="button" onclick="switchTab('h08')" class="p-3 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-900 font-bold flex flex-col items-center gap-1.5 transition">
-                        <i data-lucide="file-warning" class="w-5 h-5"></i>
-                        H08 事件記錄
-                    </button>
-                    <button type="button" onclick="switchTab('attendance')" class="p-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-bold flex flex-col items-center gap-1.5 transition">
-                        <i data-lucide="clock" class="w-5 h-5"></i>
-                        同工考勤紀錄
-                    </button>
-                    <button type="button" onclick="copyGuestH08Link()" class="p-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold flex flex-col items-center gap-1.5 transition">
-                        <i data-lucide="link" class="w-5 h-5"></i>
-                        複製訪客 H08 連結
-                    </button>
-                </div>
-            </div>
-        </section>
-
-        <!-- VIEW 2: ATTENDANCE -->
-        <section id="view-attendance" class="hidden space-y-4 fade-in">
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                        <h2 class="text-sm font-bold text-slate-900">同工考勤紀錄 (Staff Attendance)</h2>
-                        <p class="text-[11px] text-slate-500 mt-0.5">即時打卡簽到 / 簽退、篩選紀錄及匯出 CSV</p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" onclick="clockInCurrentUser()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
-                            <i data-lucide="log-in" class="w-3.5 h-3.5"></i> 上班簽到
-                        </button>
-                        <button type="button" onclick="clockOutCurrentUser()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition shadow-xs">
-                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> 下班簽退
-                        </button>
-                        <button type="button" id="att-admin-add-btn" onclick="addCustomAttendanceRecord()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs">
-                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新增紀錄
-                        </button>
-                        <button type="button" onclick="exportAttendanceCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
-                            <i data-lucide="download" class="w-3.5 h-3.5"></i> 匯出 CSV
-                        </button>
-                    </div>
-                </div>
-                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-2 text-xs">
-                    <input type="text" id="att-search" oninput="renderAttendanceTable()" placeholder="搜尋姓名或編號..." class="rounded-lg border border-slate-300 px-3 py-1.5 bg-white w-48 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <input type="date" id="att-date-filter" onchange="renderAttendanceTable()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <button type="button" onclick="document.getElementById('att-search').value='';document.getElementById('att-date-filter').value='';renderAttendanceTable();" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-200 transition">重設篩選</button>
-                </div>
-                <div id="att-admin-add-form" class="hidden px-4 py-3 bg-indigo-50/70 border-b border-indigo-200 grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
-                    <div>
-                        <label class="block text-[10px] font-bold text-indigo-900 mb-1">選擇同工 (Staff Name)</label>
-                        <select id="att-new-staff-select" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white"></select>
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-indigo-900 mb-1">日期</label>
-                        <input type="date" id="att-new-date" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-indigo-900 mb-1">簽到時間</label>
-                        <input type="time" id="att-new-timein" value="09:00" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-indigo-900 mb-1">簽退時間</label>
-                        <input type="time" id="att-new-timeout" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-indigo-900 mb-1">狀態</label>
-                        <select id="att-new-status" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white font-bold">
-                            <option value="Present">Present</option>
-                            <option value="Late">Late</option>
-                            <option value="Absent">Absent</option>
-                            <option value="Leave">Leave</option>
-                        </select>
-                    </div>
-                    <div class="flex gap-1.5">
-                        <button type="button" onclick="submitCustomAttendanceRecord()" class="flex-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">加入</button>
-                        <button type="button" onclick="document.getElementById('att-admin-add-form').classList.add('hidden')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold">取消</button>
-                    </div>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500">
-                                <th class="py-2.5 px-4">日期</th>
-                                <th class="py-2.5 px-4">編號</th>
-                                <th class="py-2.5 px-4">姓名</th>
-                                <th class="py-2.5 px-4">組別</th>
-                                <th class="py-2.5 px-4">簽到時間</th>
-                                <th class="py-2.5 px-4">簽退時間</th>
-                                <th class="py-2.5 px-4">狀態</th>
-                                <th class="py-2.5 px-4 text-right">操作</th>
-                            </tr>
-                        </thead>
-                        <tbody id="full-attendance-tbody" class="divide-y divide-slate-100"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- VIEW 3: EVENTS ATTENDANCE -->
-        <section id="view-events" class="hidden space-y-4 fade-in">
-            <div class="bg-white rounded-2xl border border-[#b7c8dd] shadow-xs overflow-hidden">
-                <div class="bg-[#003366] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h2 class="text-sm font-bold tracking-wide">活動考勤點名表</h2>
-                        <p id="evt-system-time" class="text-[11px] text-sky-100 font-mono mt-0.5">System Time: --</p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <span class="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-300/60 text-white font-bold">Present: <span id="evt-count-present">0</span></span>
-                        <span class="px-2.5 py-1 rounded bg-amber-500/20 border border-amber-300/60 text-white font-bold">Others / Late: <span id="evt-count-others">0</span></span>
-                    </div>
-                </div>
-                <div class="p-4 bg-[#eef3f9] border-b border-[#b7c8dd] grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                    <div class="space-y-1">
-                        <label class="font-bold text-slate-700">Module / 活動</label>
-                        <div class="flex gap-1.5">
-                            <select id="evt-module-select" onchange="onEventModuleChange()" class="flex-1 min-w-0 rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"></select>
-                            <button type="button" id="evt-del-module-btn" onclick="deleteSelectedEventModule()" class="hidden px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold" title="刪除此活動">×</button>
-                        </div>
-                        <div class="flex gap-1.5 pt-1">
-                            <input type="text" id="evt-new-module-input" placeholder="新活動名稱..." class="hidden flex-1 rounded-lg border border-slate-300 px-2 py-1 bg-white">
-                            <button type="button" id="evt-add-module-btn" onclick="addCustomEventModule()" class="hidden px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">+ 新增活動</button>
-                        </div>
-                    </div>
-                    <div class="space-y-1">
-                        <label class="font-bold text-slate-700">Venue / 地點</label>
-                        <div class="flex gap-1.5">
-                            <select id="evt-venue" class="flex-1 min-w-0 rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"></select>
-                            <button type="button" id="evt-del-venue-btn" onclick="deleteSelectedEventVenue()" class="hidden px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold" title="刪除此地點">×</button>
-                        </div>
-                        <div class="flex gap-1.5 pt-1">
-                            <input type="text" id="evt-new-venue-input" placeholder="自訂地點..." class="hidden flex-1 rounded-lg border border-slate-300 px-2 py-1 bg-white">
-                            <button type="button" id="evt-add-venue-btn" onclick="addCustomEventVenue()" class="hidden px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">+</button>
-                        </div>
-                    </div>
-                    <div class="space-y-1">
-                        <label class="font-bold text-slate-700">活動日期與時間</label>
-                        <input type="date" id="evt-date" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
-                        <div class="flex items-center gap-1.5 pt-1">
-                            <input type="time" id="evt-time-start" value="09:00" class="flex-1 rounded-lg border border-slate-300 px-2 py-1 bg-white">
-                            <span class="text-slate-500">–</span>
-                            <input type="time" id="evt-time-end" value="12:30" class="flex-1 rounded-lg border border-slate-300 px-2 py-1 bg-white">
-                        </div>
-                    </div>
-                </div>
-                <div class="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" onclick="loadAllStaffToEvent()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">載入全體同工</button>
-                        <button type="button" onclick="markAllEventPresent()" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 font-bold text-emerald-800">全選出席</button>
-                        <button type="button" onclick="addEventGuestQuick()" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 font-bold text-amber-800">+ 新增訪客</button>
-                        <button type="button" onclick="exportEventCSV()" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 font-bold text-indigo-800">Export CSV</button>
-                    </div>
-                    <div class="flex items-center gap-2 text-slate-600 font-semibold">
-                        <span>Sort by:</span>
-                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="radio" name="evt-sort" value="az" checked onchange="renderEventsView()"> A–Z</label>
-                        <label class="inline-flex items-center gap-1 cursor-pointer"><input type="radio" name="evt-sort" value="id" onchange="renderEventsView()"> Staff ID</label>
-                    </div>
-                </div>
-                <div class="p-3 overflow-x-auto">
-                    <div id="evt-rollcall-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
-                </div>
-                <div class="p-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center gap-2 text-xs">
-                    <span class="font-bold text-slate-700">Add New Record:</span>
-                    <input type="text" id="evt-add-name" placeholder="Staff ID / Name / Guest" class="flex-1 min-w-[160px] rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
-                    <input type="time" id="evt-add-time" class="rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
-                    <button type="button" onclick="addEventRecord()" class="px-3 py-1.5 rounded-lg bg-[#003366] hover:bg-[#002244] text-white font-bold">Add Record</button>
-                </div>
-            </div>
-        </section>
-
-        <!-- VIEW 4: STAFF ROSTER -->
-        <section id="view-staff" class="hidden space-y-4 fade-in">
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h2 class="text-sm font-bold text-slate-900">同工名單管理 (<span id="staff-roster-count">0</span> 人)</h2>
-                        <p class="text-[11px] text-slate-500 mt-0.5">管理員可新增、編輯及移除平光同工資料與登入 PIN</p>
-                    </div>
-                    <button type="button" id="staff-add-btn" onclick="toggleStaffForm()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs">
-                        <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> + 新增同工
-                    </button>
-                </div>
-                <div id="staff-inline-form" class="hidden px-4 py-3 bg-indigo-50/70 border-b border-indigo-200 grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
-                    <input type="hidden" id="staff-edit-idx" value="-1">
-                    <div><label class="block text-[10px] font-bold text-indigo-900 mb-1">姓名</label><input type="text" id="staff-f-name" placeholder="例如：Chan Tai Man" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"></div>
-                    <div><label class="block text-[10px] font-bold text-indigo-900 mb-1">職位</label><input type="text" id="staff-f-role" value="同工" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"></div>
-                    <div><label class="block text-[10px] font-bold text-indigo-900 mb-1">組別</label><input type="text" id="staff-f-group" value="平光團隊" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"></div>
-                    <div><label class="block text-[10px] font-bold text-indigo-900 mb-1">系統權限</label><select id="staff-f-sysrole" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white"><option value="staff">Staff</option><option value="admin">Admin</option></select></div>
-                    <div><label class="block text-[10px] font-bold text-indigo-900 mb-1">登入 PIN</label><input type="text" id="staff-f-pin" value="1234" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white font-mono"></div>
-                    <div class="flex gap-1.5">
-                        <button type="button" onclick="saveStaffInlineForm()" class="flex-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">儲存</button>
-                        <button type="button" onclick="toggleStaffForm(false)" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold">取消</button>
-                    </div>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500">
-                                <th class="py-2.5 px-4">編號</th>
-                                <th class="py-2.5 px-4">姓名</th>
-                                <th class="py-2.5 px-4">職位</th>
-                                <th class="py-2.5 px-4">組別</th>
-                                <th class="py-2.5 px-4">權限</th>
-                                <th class="py-2.5 px-4 text-right">操作</th>
-                            </tr>
-                        </thead>
-                        <tbody id="staff-roster-tbody" class="divide-y divide-slate-100"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-        <!-- VIEW 5: NOTICES -->
-        <section id="view-notices" class="hidden space-y-4 fade-in">
-            <div id="notice-admin-composer" class="hidden bg-white rounded-2xl border border-indigo-200 p-4 shadow-xs space-y-3 text-xs">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-bold text-slate-900 flex items-center gap-1.5">
-                        <i data-lucide="megaphone" class="w-4 h-4 text-indigo-600"></i>
-                        發布新通告 (ADMIN 專用)
-                    </h3>
-                </div>
-                <input type="text" id="notice-new-title" placeholder="通告標題..." class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <textarea id="notice-new-body" rows="3" placeholder="通告內容..." class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-
-                <!-- Notify Mode Options -->
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <div class="font-bold text-slate-700">發佈與手機通知方式：</div>
-                    <div class="flex flex-wrap gap-3">
-                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" name="notice-notify-mode" value="now" checked onchange="toggleNoticeScheduleInput()" class="text-indigo-600">
-                            <span>Now 發佈通知（立即推送手機提醒）</span>
-                        </label>
-                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" name="notice-notify-mode" value="schedule" onchange="toggleNoticeScheduleInput()" class="text-indigo-600">
-                            <span>排期通知</span>
-                        </label>
-                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" name="notice-notify-mode" value="silent" onchange="toggleNoticeScheduleInput()" class="text-indigo-600">
-                            <span>不用通知手機用戶</span>
-                        </label>
-                    </div>
-                    <div id="notice-schedule-wrap" class="hidden pt-1 flex items-center gap-2">
-                        <span class="text-slate-600 font-semibold">排期時間：</span>
-                        <input type="datetime-local" id="notice-schedule-time" class="rounded-lg border border-slate-300 px-2.5 py-1 bg-white">
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition">
-                        <i data-lucide="image" class="w-3.5 h-3.5"></i>
-                        <span>上載相片 (選填)</span>
-                        <input type="file" id="notice-new-photo" accept="image/*" class="hidden" onchange="previewNoticePhoto(this)">
-                    </label>
-                    <button type="button" onclick="publishNotice()" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition">發布通告</button>
-                </div>
-                <div id="notice-photo-preview-wrap" class="hidden relative inline-block">
-                    <img id="notice-photo-preview" class="max-h-40 rounded-xl border border-slate-200 object-cover" alt="預覽相片">
-                    <button type="button" onclick="clearNoticePhoto()" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center justify-center shadow">×</button>
-                </div>
-            </div>
-            <div id="notices-board-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
-        </section>
-
-        <!-- VIEW 6: H08 INCIDENT REPORT MODULE -->
-        <section id="view-h08" class="hidden space-y-4 fade-in">
-            <div class="bg-white rounded-2xl border border-rose-200 shadow-xs overflow-hidden">
-                <div class="bg-slate-900 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h2 class="text-sm font-bold">H08 事件記錄模組</h2>
-                            <span id="h08-mode-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white">STAFF</span>
-                        </div>
-                        <p class="text-[11px] text-slate-300 font-mono mt-0.5">PKG_HR08_事件記錄(2610)</p>
-                    </div>
-                    <div id="h08-admin-subtabs" class="hidden inline-flex p-1 rounded-xl bg-slate-800 border border-slate-700 gap-1">
-                        <button type="button" id="h08-subtab-list" onclick="switchH08SubTab('list')" class="px-3 py-1 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs">案件總覽</button>
-                        <button type="button" id="h08-subtab-form" onclick="switchH08SubTab('form')" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-300">編輯與處理</button>
-                    </div>
-                </div>
-
-                <!-- Staff Empty State -->
-                <div id="h08-staff-empty-state" class="hidden p-8 text-center space-y-3">
-                    <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                        <i data-lucide="file-check" class="w-6 h-6"></i>
-                    </div>
-                    <div class="text-sm font-bold text-slate-800">目前沒有待您填寫的 H08 事件記錄</div>
-                    <p class="text-xs text-slate-500">如需主動提交新事件，請按下方按鈕建立。</p>
-                    <button type="button" onclick="createNewH08Case(true, 'staff')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">+ 建立新 H08 事件記錄</button>
-                </div>
-
-                <!-- Admin Panel 1: Case List -->
-                <div id="h08-panel-list" class="hidden">
-                    <div class="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div class="flex flex-wrap gap-1.5">
-                            <button type="button" onclick="setH08StatusFilter('ALL')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold">全部</button>
-                            <button type="button" onclick="setH08StatusFilter('待 Staff 填寫')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold">待 Staff 填寫</button>
-                            <button type="button" onclick="setH08StatusFilter('待主管處理')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">待主管處理</button>
-                            <button type="button" onclick="setH08StatusFilter('已結案')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">已結案</button>
-                        </div>
-                        <button type="button" onclick="createNewH08Case(true, 'staff')" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">+ 新增 H08 案件</button>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead>
-                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-500">
-                                    <th class="py-2.5 px-4">案件編號</th>
-                                    <th class="py-2.5 px-4">填表日期</th>
-                                    <th class="py-2.5 px-4">通報者</th>
-                                    <th class="py-2.5 px-4">狀態</th>
-                                    <th class="py-2.5 px-4">指派填寫</th>
-                                    <th class="py-2.5 px-4 text-right">操作</th>
-                                </tr>
-                            </thead>
-                            <tbody id="h08-cases-tbody" class="divide-y divide-slate-100"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Panel 2: H08 Form -->
-                <div id="h08-panel-form" class="hidden p-4 sm:p-6 space-y-5 text-xs">
-                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
-                        <div class="flex items-center gap-2">
-                            <span class="font-bold text-slate-900 text-sm">案件編號：</span>
-                            <span id="h08-f-id-badge" class="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white font-mono font-bold">INC-2026-001</span>
-                        </div>
-                        <span class="text-[11px] text-slate-500">請依 5W1H 原則客觀填寫</span>
-                    </div>
-
-                    <!-- Section 1 -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1">1. 填表日期</label>
-                            <input type="date" id="h08-f-reportDate" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
-                        </div>
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1">通報者姓名</label>
-                            <input type="text" id="h08-f-reporter" placeholder="輸入姓名" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
-                        </div>
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1">職稱</label>
-                            <input type="text" id="h08-f-reporterTitle" placeholder="例如：同工 / 訪客" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
-                        </div>
-                    </div>
-
-                    <!-- Section 2: Parties -->
-                    <div class="space-y-2">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label class="font-bold text-slate-700">2. 當事人資料 (Parties Involved)</label>
-                            <div id="h08-parties-admin-controls" class="hidden flex flex-wrap items-center gap-1.5">
-                                <select id="h08-add-staff-party-select" class="rounded-lg border border-slate-300 px-2 py-1 bg-white"></select>
-                                <button type="button" onclick="addH08StaffParty()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold">+ 加入同工</button>
-                                <button type="button" onclick="addH08GuestParty()" class="px-2.5 py-1 rounded-lg bg-amber-500 text-white font-bold">+ 新增訪客</button>
-                            </div>
-                        </div>
-                        <div id="h08-parties-container" class="space-y-2"></div>
-                    </div>
-
-                    <!-- Section 3: Time & Location -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1">3. 事件日期</label>
-                            <input type="date" id="h08-f-eventDate" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
-                        </div>
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1">事件時間</label>
-                            <input type="time" id="h08-f-eventTime" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
-                        </div>
-                        <div>
-                            <label class="block font-bold text-slate-700 mb-1">事件地點</label>
-                            <input type="text" id="h08-f-location" placeholder="例如：會議室 A" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
-                        </div>
-                    </div>
-
-                    <!-- Section 4: Types -->
-                    <div class="space-y-2">
-                        <label class="block font-bold text-slate-700">4. 事件類型（Admin 填寫）</label>
-                        <div id="h08-types-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-                        <input type="text" id="h08-f-typeOther" placeholder="如選擇「其他」，請註明..." class="w-full rounded-lg border border-slate-300 px-3 py-1.5 bg-white">
-                    </div>
-
-                    <!-- Section 5: Description -->
-                    <div class="space-y-2">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label class="font-bold text-slate-700">5. 事件經過描述 (5W1H)</label>
-                            <span id="h08-word-counter-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold border bg-slate-100 text-slate-600 border-slate-200">0 字</span>
-                        </div>
-                        <div id="h08-sec5-admin-limit-bar" class="hidden p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center gap-3">
-                            <label class="inline-flex items-center gap-1.5 font-bold text-indigo-900 cursor-pointer">
-                                <input type="checkbox" id="h08-case-cfg-enableLimit" onchange="onH08CaseLimitChange()" class="rounded text-indigo-600"> 啟用此案字數限制
-                            </label>
-                            <div class="flex items-center gap-1.5"><span>最少：</span><input type="number" id="h08-case-cfg-minChars" min="0" onchange="onH08CaseLimitChange()" class="w-16 rounded border border-slate-300 px-1.5 py-0.5 bg-white"></div>
-                            <div class="flex items-center gap-1.5"><span>最多：</span><input type="number" id="h08-case-cfg-maxChars" min="1" onchange="onH08CaseLimitChange()" class="w-16 rounded border border-slate-300 px-1.5 py-0.5 bg-white"></div>
-                        </div>
-                        <textarea id="h08-f-description" rows="4" oninput="updateH08WordCounter()" placeholder="請詳細描述事件發生時間、地點、人物及經過..." class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
-                    </div>
-
-                    <!-- Section 6: Action -->
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between">
-                            <label class="font-bold text-slate-700">6. 主管跟進與初步處理措施</label>
-                            <span id="h08-sec6-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">等待 Staff 提交後解鎖</span>
-                        </div>
-                        <textarea id="h08-f-action" rows="3" placeholder="主管填寫處理結果..." class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"></textarea>
-                    </div>
-
-                    <!-- Section 7: Signatures -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
-                        <div class="space-y-1">
-                            <div class="flex items-center justify-between">
-                                <label class="font-bold text-slate-700">7. 通報者 / 當事人簽名</label>
-                                <button type="button" onclick="clearH08Canvas('h08-sig-staff')" class="text-[11px] text-rose-600 hover:underline">清除</button>
-                            </div>
-                            <canvas id="h08-sig-staff" width="380" height="120" class="sig-canvas w-full h-28 border-2 border-dashed border-slate-300 rounded-xl bg-white"></canvas>
-                        </div>
-                        <div class="space-y-1">
-                            <div class="flex items-center justify-between">
-                                <label class="font-bold text-slate-700">主管簽名 (Admin)</label>
-                                <button type="button" id="h08-admin-sig-clear" onclick="clearH08Canvas('h08-sig-admin')" class="hidden text-[11px] text-rose-600 hover:underline">清除</button>
-                            </div>
-                            <canvas id="h08-sig-admin" width="380" height="120" class="sig-canvas w-full h-28 border-2 border-dashed border-slate-300 rounded-xl bg-slate-100 pointer-events-none"></canvas>
-                        </div>
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div class="pt-4 border-t border-slate-200 flex flex-wrap justify-end gap-2">
-                        <button type="button" id="h08-btn-staff-submit" onclick="submitH08ByStaffOrGuest()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">確認提交事件記錄</button>
-                        <button type="button" id="h08-btn-admin-send-staff" onclick="sendH08ToStaff()" class="hidden px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold">指派給 Staff 並複製連結</button>
-                        <button type="button" id="h08-btn-admin-save" onclick="saveH08ByAdmin()" class="hidden px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold">儲存進度</button>
-                        <button type="button" id="h08-btn-admin-close" onclick="closeH08ByAdmin()" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">完成審批並結案</button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- VIEW 7: ADMIN WEBSITE CUSTOMIZATION (Extra Password Protected) -->
-        <section id="view-customize" class="hidden space-y-4 fade-in">
-            <div class="bg-white rounded-2xl border border-indigo-200 p-5 shadow-xs space-y-4 max-w-2xl mx-auto">
-                <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-                    <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
-                        <i data-lucide="palette" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h2 class="text-sm font-bold text-slate-900">自訂網頁內容與更換網頁頭像</h2>
-                        <p class="text-[11px] text-slate-500">已通過額外管理密碼驗證 • 修改後會即時套用至全站</p>
-                    </div>
-                </div>
-
-                <div class="space-y-3 text-xs">
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">網站標題 (Header & Login)</label>
-                        <input type="text" id="cust-site-title" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">網站副標題</label>
-                        <input type="text" id="cust-site-subtitle" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">頁尾文字 (Footer)</label>
-                        <input type="text" id="cust-site-footer" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">登入頁歡迎副標題</label>
-                        <input type="text" id="cust-login-subtitle" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">活動考勤標題文字</label>
-                        <input type="text" id="cust-events-title" class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div class="pt-2 border-t border-slate-100 space-y-2.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label class="block font-bold text-slate-700">各頁面內文與標題 (Page Inside Content)</label>
-                            <span class="text-[10px] text-slate-500">可切換分頁編輯，或按右側「前往該頁」即時預覽</span>
-                        </div>
-                        <!-- Sub-tabs to choose which page's content to edit -->
-                        <div class="flex flex-wrap gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-[11px]">
-                            <button type="button" data-cust-tab="general" onclick="switchCustContentTab('general')" class="cust-tab-btn px-2.5 py-1 rounded-lg font-bold bg-white text-slate-900 shadow-xs">一般 / 橫幅</button>
-                            <button type="button" data-cust-tab="dashboard" onclick="switchCustContentTab('dashboard')" class="cust-tab-btn px-2.5 py-1 rounded-lg font-semibold text-slate-600">儀表板</button>
-                            <button type="button" data-cust-tab="attendance" onclick="switchCustContentTab('attendance')" class="cust-tab-btn px-2.5 py-1 rounded-lg font-semibold text-slate-600">同工考勤</button>
-                            <button type="button" data-cust-tab="staff" onclick="switchCustContentTab('staff')" class="cust-tab-btn px-2.5 py-1 rounded-lg font-semibold text-slate-600">同工名單</button>
-                            <button type="button" data-cust-tab="h08" onclick="switchCustContentTab('h08')" class="cust-tab-btn px-2.5 py-1 rounded-lg font-semibold text-slate-600">H08 模組</button>
-                            <button type="button" data-cust-tab="nav" onclick="switchCustContentTab('nav')" class="cust-tab-btn px-2.5 py-1 rounded-lg font-semibold text-slate-600">導覽列</button>
-                        </div>
-
-                        <div id="cust-panel-general" class="cust-tab-panel space-y-2">
-                            <div>
-                                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">本機模式警告橫幅文字</label>
-                                <input type="text" id="cust-local-banner-text" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                            </div>
-                        </div>
-                        <div id="cust-panel-dashboard" class="cust-tab-panel hidden space-y-2">
-                            <div class="flex items-center justify-between">
-                                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">儀表板「快速功能」標題</label>
-                                <button type="button" onclick="saveSiteCustomization();switchTab('dashboard')" class="text-[10px] font-bold text-indigo-600 hover:underline">儲存並前往儀表板 →</button>
-                            </div>
-                            <input type="text" id="cust-dash-quick-title" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                        </div>
-                        <div id="cust-panel-attendance" class="cust-tab-panel hidden space-y-2">
-                            <div class="flex justify-end">
-                                <button type="button" onclick="saveSiteCustomization();switchTab('attendance')" class="text-[10px] font-bold text-indigo-600 hover:underline">儲存並前往同工考勤 →</button>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">同工考勤標題</label>
-                                    <input type="text" id="cust-att-title" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">同工考勤副標題</label>
-                                    <input type="text" id="cust-att-subtitle" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                                </div>
-                            </div>
-                        </div>
-                        <div id="cust-panel-staff" class="cust-tab-panel hidden space-y-2">
-                            <div class="flex items-center justify-between">
-                                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">同工名單副標題</label>
-                                <button type="button" onclick="saveSiteCustomization();switchTab('staff')" class="text-[10px] font-bold text-indigo-600 hover:underline">儲存並前往同工名單 →</button>
-                            </div>
-                            <input type="text" id="cust-staff-subtitle" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                        </div>
-                        <div id="cust-panel-h08" class="cust-tab-panel hidden space-y-2">
-                            <div class="flex justify-end">
-                                <button type="button" onclick="saveSiteCustomization();switchTab('h08')" class="text-[10px] font-bold text-indigo-600 hover:underline">儲存並前往 H08 模組 →</button>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">H08 模組標題</label>
-                                    <input type="text" id="cust-h08-title" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">H08 模組副標題</label>
-                                    <input type="text" id="cust-h08-subtitle" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                                </div>
-                            </div>
-                        </div>
-                        <div id="cust-panel-nav" class="cust-tab-panel hidden space-y-2">
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                                <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">儀表板按鈕</label>
-                                    <input type="text" id="cust-nav-dashboard" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">同工考勤按鈕</label>
-                                    <input type="text" id="cust-nav-attendance" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">活動考勤按鈕</label>
-                                    <input type="text" id="cust-nav-events" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">同工名單按鈕</label>
-                                    <input type="text" id="cust-nav-staff" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">通告欄按鈕</label>
-                                    <input type="text" id="cust-nav-notices" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">H08 事件記錄按鈕</label>
-                                    <input type="text" id="cust-nav-h08" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Website Avatar / Logo Upload -->
-                    <div class="pt-3 border-t border-slate-100 space-y-2">
-                        <label class="block font-bold text-slate-700">更換網頁頭像 / Logo</label>
-                        <div class="flex flex-wrap items-center gap-3">
-                            <img id="cust-avatar-preview" class="hidden w-12 h-12 rounded-xl object-cover border border-slate-200" alt="頭像預覽">
-                            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer transition">
-                                <i data-lucide="image" class="w-3.5 h-3.5"></i>
-                                <span>選擇圖片</span>
-                                <input type="file" accept="image/*" class="hidden" onchange="previewSiteAvatar(this)">
-                            </label>
-                            <button type="button" onclick="clearSiteAvatar()" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition">清除頭像</button>
-                        </div>
-                    </div>
-
-                    <!-- Change Extra Password -->
-                    <div class="pt-3 border-t border-slate-100 space-y-1">
-                        <label class="block font-bold text-slate-700">更改額外管理密碼（留空代表不更改）</label>
-                        <input type="password" id="cust-new-password" placeholder="輸入新額外密碼..." class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-
-                    <!-- Save Button -->
-                    <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
-                        <button type="button" onclick="switchTab('dashboard')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition">返回儀表板</button>
-                        <button type="button" onclick="saveSiteCustomization()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-xs">儲存所有自訂設定</button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- MOBILE BOTTOM NAV (Phone App Style) -->
-    <nav id="mobile-bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 flex items-center justify-around py-1.5 shadow-lg no-print">
-        <button type="button" onclick="switchTab('dashboard')" class="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-slate-600 p-1">
-            <i data-lucide="home" class="w-4 h-4"></i><span>首頁</span>
-        </button>
-        <button type="button" onclick="switchTab('events')" class="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-sky-700 p-1">
-            <i data-lucide="clipboard-check" class="w-4 h-4"></i><span>活動考勤</span>
-        </button>
-        <button type="button" onclick="switchTab('notices')" class="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-indigo-700 p-1">
-            <i data-lucide="megaphone" class="w-4 h-4"></i><span>通告</span>
-        </button>
-        <button type="button" onclick="switchTab('attendance')" class="flex flex-col items-center gap-0.5 text-[10px] font-semibold text-slate-600 p-1">
-            <i data-lucide="clock" class="w-4 h-4"></i><span>考勤</span>
-        </button>
-        <button type="button" onclick="switchTab('h08')" class="flex flex-col items-center gap-0.5 text-[10px] font-bold text-rose-600 p-1">
-            <i data-lucide="file-warning" class="w-4 h-4"></i><span>H08</span>
-        </button>
-    </nav>
-
-    <!-- FOOTER -->
-    <footer class="bg-white border-t border-slate-200 py-3 no-print">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
-            <span>WorkPulse 同工行政門戶 — 平光 Ping Kwong 同工團隊（pkghk.org）</span>
-            <span>支援 Admin / Staff / Guest 免登入模式 • H08 獨立字數限制</span>
-        </div>
-    </footer>
-
-    <!-- Add to Home Screen Modal (iOS / Fallback) -->
-    <div id="pwa-install-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4 fade-in">
-            <div class="flex items-center justify-between">
-                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <i data-lucide="smartphone" class="w-5 h-5 text-emerald-600"></i>
-                    加到手機主畫面
-                </h3>
-                <button type="button" onclick="document.getElementById('pwa-install-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 p-1">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-            <div class="space-y-2.5 text-xs text-slate-600 leading-relaxed">
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                    <div class="font-bold text-slate-800">iPhone / iPad (Safari)：</div>
-                    <p>1. 點擊底部工具列的「<strong>分享</strong>」圖示（向上箭頭方框）。</p>
-                    <p>2. 向下滑動並選擇「<strong>加入主畫面 (Add to Home Screen)</strong>」。</p>
-                    <p>3. 點擊右上角「<strong>新增</strong>」，即可以全螢幕 App 樣式開啟！</p>
-                </div>
-                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
-                    <div class="font-bold text-emerald-900">Android (Chrome)：</div>
-                    <p>點擊右上角「<strong>⋮ 選單</strong>」→ 選擇「<strong>安裝應用程式</strong>」或「<strong>加到主畫面</strong>」。</p>
-                </div>
-            </div>
-            <button type="button" onclick="document.getElementById('pwa-install-modal').classList.add('hidden')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition">我知道了</button>
-        </div>
-    </div>
-
-    <!-- Phone Reminder Consent Modal -->
-    <div id="phone-remind-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4 fade-in">
-            <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                        <i data-lucide="bell-ring" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-sm font-bold text-slate-900">開啟手機提醒通知？</h3>
-                        <p class="text-[11px] text-slate-500">WorkPulse 系統即時提醒</p>
-                    </div>
-                </div>
-                <button type="button" onclick="document.getElementById('phone-remind-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 p-1">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5 leading-relaxed">
-                <p>開啟後，系統會在以下情況向您的手機／瀏覽器發送提醒：</p>
-                <ul class="list-disc pl-4 space-y-1 text-slate-700">
-                    <li>有新的 <strong>H08 事件記錄</strong> 需要您填寫或處理</li>
-                    <li>每日 <strong>上下班打卡</strong> 及 <strong>活動考勤點名</strong> 提示</li>
-                    <li>管理員發布重要 <strong>新通告</strong></li>
-                </ul>
-            </div>
-            <div class="flex items-center gap-2">
-                <button type="button" onclick="respondPhoneReminder(false)" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
-                    暫不開啟 (Decline)
-                </button>
-                <button type="button" onclick="respondPhoneReminder(true)" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
-                    接受並開啟 (Accept)
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Google Sheets Cloud Sync Modal -->
-    <div id="cloud-sync-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4 fade-in">
-            <div class="flex items-center justify-between">
-                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <i data-lucide="cloud" class="w-4 h-4 text-emerald-600"></i>
-                    Google Sheets 跨裝置雲端同步
-                </h3>
-                <button type="button" onclick="document.getElementById('cloud-sync-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 p-1">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-            <p class="text-xs text-slate-500">貼上你的 Google Apps Script 網頁應用程式網址（<code>/exec</code>），讓電腦與手機即時共用同一份資料。</p>
-            <input type="url" id="cloud-sync-url-input" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="saveCloudSyncUrl()" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">儲存並立即同步</button>
-                <button type="button" onclick="copyCloudSyncShareLink()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold">複製連結</button>
-                <button type="button" onclick="disconnectCloudSync()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">中斷</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Customize Extra Password Modal -->
-    <div id="customize-pwd-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4 fade-in">
-            <div class="flex items-center justify-between">
-                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <i data-lucide="lock" class="w-4 h-4 text-indigo-600"></i>
-                    請輸入額外管理密碼
-                </h3>
-                <button type="button" onclick="document.getElementById('customize-pwd-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 p-1">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-            <p class="text-xs text-slate-500">「自訂網頁內容與更換頭像」功能受額外密碼保護。</p>
-            <input type="password" id="customize-pwd-input" placeholder="請輸入額外密碼..." onkeydown="if(event.key==='Enter')verifyCustomizePassword()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <div class="flex gap-2">
-                <button type="button" onclick="document.getElementById('customize-pwd-modal').classList.add('hidden')" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">取消</button>
-                <button type="button" onclick="verifyCustomizePassword()" class="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">驗證並進入</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        function getDefaultStaffRoster() {
-            const names = [
-                "Thomas Lee", "Ham Zhang", "Ivan Ho", "Jayden Chan", "Adam Lau",
-                "Felix Wong", "Alson Chan", "Trevor Tsin", "Samuel Lau", "dokwo6",
-                "Matthew Yau", "Jayden Tung", "Cyrus Ng", "Deacon Nguyen", "Eddie Leung",
-                "Kelvin Chan", "PC LEE", "Matthew Lam", "Zack Matt", "Isaac Pang",
-                "Leafy", "Jay Leung"
-            ];
-            return names.map((name, i) => ({
                 staffId: `PKG-${String(i + 1).padStart(3, '0')}`,
                 name,
                 role: i < 2 ? '主管 / Admin' : '同工',
@@ -916,6 +18,7 @@
             eventVenues: ['[KC] 葵涌辦公室會議室 A', '[KC] 葵涌辦公室活動室 B', '[ON] 線上會議室 (Zoom/Teams)'],
             selectedEventModule: 'PKG-EVENT-2026 平光同工退修會 / 例會',
             eventRollcall: [],
+            eventRollcallsByModule: {},
             notices: [],
             h08Cases: [],
             h08Config: { enableLimit: true, minChars: 50, maxChars: 300 },
@@ -945,6 +48,11 @@
             state.eventRollcall = JSON.parse(localStorage.getItem('wp_pkg_event_rollcall') || 'null') || state.staff.map(s => ({
                 staffId: s.staffId, name: s.name, present: true, late: false, timeIn: '09:00', remark: ''
             }));
+            state.eventRollcallsByModule = JSON.parse(localStorage.getItem('wp_pkg_event_rollcalls_by_module') || 'null') || {};
+            if (!state.eventRollcallsByModule[state.selectedEventModule]) {
+                state.eventRollcallsByModule[state.selectedEventModule] = state.eventRollcall;
+            }
+            state.eventRollcall = state.eventRollcallsByModule[state.selectedEventModule];
             state.notices = JSON.parse(localStorage.getItem('wp_pkg_notices') || 'null') || [
                 { title: '歡迎使用 WorkPulse 企業門戶', date: getTodayStr(), body: '支援手機 App 模式、VTC CAS 雙欄活動考勤及 H08 事件記錄。' }
             ];
@@ -959,7 +67,9 @@
             localStorage.setItem('wp_pkg_attendance', JSON.stringify(state.attendance));
             localStorage.setItem('wp_pkg_event_modules', JSON.stringify(state.eventModules));
             localStorage.setItem('wp_pkg_event_venues', JSON.stringify(state.eventVenues));
+            state.eventRollcallsByModule[state.selectedEventModule] = state.eventRollcall;
             localStorage.setItem('wp_pkg_event_rollcall', JSON.stringify(state.eventRollcall));
+            localStorage.setItem('wp_pkg_event_rollcalls_by_module', JSON.stringify(state.eventRollcallsByModule));
             localStorage.setItem('wp_pkg_notices', JSON.stringify(state.notices));
             localStorage.setItem('wp_pkg_h08_cases', JSON.stringify(state.h08Cases));
             if (typeof syncChannel !== 'undefined' && syncChannel) {
@@ -1043,6 +153,9 @@
                     if (Array.isArray(p.eventModules)) state.eventModules = p.eventModules;
                     if (Array.isArray(p.eventVenues)) state.eventVenues = p.eventVenues;
                     if (Array.isArray(p.eventRollcall)) state.eventRollcall = p.eventRollcall;
+                    if (p.eventRollcallsByModule && typeof p.eventRollcallsByModule === 'object') {
+                        state.eventRollcallsByModule = p.eventRollcallsByModule;
+                    }
                     if (Array.isArray(p.notices)) state.notices = p.notices;
                     if (Array.isArray(p.h08Cases)) state.h08Cases = p.h08Cases;
                     refreshAllViews();
@@ -1078,6 +191,7 @@
                                 eventModules: state.eventModules,
                                 eventVenues: state.eventVenues,
                                 eventRollcall: state.eventRollcall,
+                                eventRollcallsByModule: state.eventRollcallsByModule,
                                 notices: state.notices,
                                 h08Cases: state.h08Cases
                             }
@@ -1383,6 +497,17 @@
             if (modSel) {
                 modSel.innerHTML = state.eventModules.map(m => `<option value="${escapeHTML(m)}" ${m === state.selectedEventModule ? 'selected' : ''}>${escapeHTML(m)}</option>`).join('');
             }
+            const tabsBar = document.getElementById('evt-tabs-bar');
+            if (tabsBar) {
+                tabsBar.innerHTML = `
+                    <span class="text-[11px] font-bold text-slate-500 mr-1">活動清單：</span>
+                    ${state.eventModules.map(m => {
+                        const isActive = m === state.selectedEventModule;
+                        const safeM = escapeHTML(m).replace(/'/g, "\\'");
+                        return `<button type="button" onclick="selectEventTab('${safeM}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${isActive ? 'bg-[#003366] text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-300 hover:bg-sky-50'}">${escapeHTML(m)}</button>`;
+                    }).join('')}
+                `;
+            }
             document.getElementById('evt-add-module-btn')?.classList.toggle('hidden', !isAdmin);
             document.getElementById('evt-new-module-input')?.classList.toggle('hidden', !isAdmin);
             document.getElementById('evt-del-module-btn')?.classList.toggle('hidden', !isAdmin);
@@ -1458,8 +583,22 @@
             if (kpiEl) kpiEl.textContent = presentCount;
         }
 
+        function selectEventTab(moduleName) {
+            if (!moduleName) return;
+            state.eventRollcallsByModule[state.selectedEventModule] = state.eventRollcall;
+            state.selectedEventModule = moduleName;
+            if (!Array.isArray(state.eventRollcallsByModule[moduleName])) {
+                state.eventRollcallsByModule[moduleName] = state.staff.map(s => ({
+                    staffId: s.staffId, name: s.name, present: true, late: false, timeIn: formatCurrentTime(), remark: ''
+                }));
+            }
+            state.eventRollcall = state.eventRollcallsByModule[moduleName];
+            saveState();
+            renderEventsView();
+        }
         function onEventModuleChange() {
-            state.selectedEventModule = document.getElementById('evt-module-select')?.value || state.eventModules[0];
+            const selected = document.getElementById('evt-module-select')?.value || state.eventModules[0];
+            selectEventTab(selected);
         }
         function addCustomEventModule() {
             if (!isCurrentUserAdmin()) { showToast('只有管理員 (Admin) 可以新增活動。', 'warning'); return; }
@@ -1467,9 +606,14 @@
             const clean = (inp?.value || '').trim();
             if (!clean) { showToast('請先在輸入框填寫新活動名稱。', 'warning'); inp?.focus(); return; }
             if (!state.eventModules.includes(clean)) state.eventModules.push(clean);
-            state.selectedEventModule = clean;
+            if (!Array.isArray(state.eventRollcallsByModule[clean])) {
+                state.eventRollcallsByModule[clean] = state.staff.map(s => ({
+                    staffId: s.staffId, name: s.name, present: true, late: false, timeIn: formatCurrentTime(), remark: ''
+                }));
+            }
             inp.value = '';
-            saveState(); renderEventsView(); showToast(`已新增活動「${clean}」！`);
+            selectEventTab(clean);
+            showToast(`已新增活動分頁「${clean}」！`);
         }
         function addCustomEventVenue() {
             if (!isCurrentUserAdmin()) { showToast('只有管理員 (Admin) 可以自訂地點。', 'warning'); return; }
@@ -1487,9 +631,11 @@
             if (!isCurrentUserAdmin()) return;
             if (state.eventModules.length <= 1) { showToast('至少需要保留一個活動。', 'warning'); return; }
             const target = document.getElementById('evt-module-select')?.value;
+            if (!confirm(`確定要刪除活動「${target}」及其點名表嗎？`)) return;
             state.eventModules = state.eventModules.filter(m => m !== target);
-            state.selectedEventModule = state.eventModules[0];
-            saveState(); renderEventsView(); showToast(`已刪除活動「${target}」。`, 'info');
+            delete state.eventRollcallsByModule[target];
+            selectEventTab(state.eventModules[0]);
+            showToast(`已刪除活動「${target}」。`, 'info');
         }
         function deleteSelectedEventVenue() {
             if (!isCurrentUserAdmin()) return;
@@ -1606,11 +752,25 @@
                             ${c.status === '待 Staff 填寫' ? '需要填寫 ✓' : '暫不需填寫'}
                         </button>
                     </td>
-                    <td class="py-2.5 px-4 text-right">
+                    <td class="py-2.5 px-4 text-right space-x-1">
                         <button type="button" onclick="state.h08ActiveCaseId='${c.id}';switchH08SubTab('form');" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold">編輯</button>
+                        <button type="button" onclick="deleteH08Case('${c.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">刪除</button>
                     </td>
                 </tr>
             `).join('');
+        }
+        function deleteH08Case(id) {
+            if (!isCurrentUserAdmin()) return;
+            if (!confirm(`確定要刪除 H08 案件「${id}」嗎？此操作無法復原。`)) return;
+            state.h08Cases = state.h08Cases.filter(x => x.id !== id);
+            if (state.h08ActiveCaseId === id) {
+                state.h08ActiveCaseId = state.h08Cases[0]?.id || null;
+            }
+            saveState();
+            renderH08CaseList();
+            const kpiH08 = document.getElementById('kpi-h08-count');
+            if (kpiH08) kpiH08.textContent = state.h08Cases.length;
+            showToast(`已刪除 H08 案件「${id}」。`, 'info');
         }
         function toggleH08NeedStaff(id) {
             const c = state.h08Cases.find(x => x.id === id);
@@ -2253,7 +1413,7 @@
                 document.getElementById('staff-f-role').value = '同工';
                 document.getElementById('staff-f-group').value = '平光團隊';
                 document.getElementById('staff-f-sysrole').value = 'staff';
-                document.getElementById('staff-f-pin').value = '1234';
+                document.getElementById('staff-f-pin').value = '';
                 document.getElementById('staff-f-name').focus();
             } else if (!willOpen) {
                 document.getElementById('staff-edit-idx').value = '-1';
@@ -2267,19 +1427,20 @@
             const role = document.getElementById('staff-f-role').value.trim() || '同工';
             const group = document.getElementById('staff-f-group').value.trim() || '平光團隊';
             const systemRole = document.getElementById('staff-f-sysrole').value === 'admin' ? 'admin' : 'staff';
-            const pin = document.getElementById('staff-f-pin').value.trim() || '1234';
+            const pinInput = document.getElementById('staff-f-pin').value.trim();
             if (!name) {
                 showToast('請輸入同工姓名。', 'warning');
                 document.getElementById('staff-f-name').focus();
                 return;
             }
             if (idx >= 0 && state.staff[idx]) {
+                const pin = pinInput || state.staff[idx].pin || '1234';
                 state.staff[idx] = { ...state.staff[idx], name, role, group, systemRole, pin };
                 showToast(`已更新同工「${name}」資料！`);
             } else {
                 state.staff.push({
                     staffId: `PKG-${String(state.staff.length + 1).padStart(3, '0')}`,
-                    name, role, group, systemRole, pin
+                    name, role, group, systemRole, pin: pinInput || '1234'
                 });
                 showToast(`已新增同工「${name}」！`);
             }
@@ -2298,7 +1459,7 @@
             document.getElementById('staff-f-role').value = s.role || '同工';
             document.getElementById('staff-f-group').value = s.group || '平光團隊';
             document.getElementById('staff-f-sysrole').value = s.systemRole === 'admin' ? 'admin' : 'staff';
-            document.getElementById('staff-f-pin').value = s.pin || '1234';
+            document.getElementById('staff-f-pin').value = '';
             toggleStaffForm(true);
         }
         function deleteCustomStaff(idx) {
